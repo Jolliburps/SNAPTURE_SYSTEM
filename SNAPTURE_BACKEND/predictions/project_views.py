@@ -265,7 +265,8 @@ def project_step(request, project_id, step_index):
     else:
         completed.discard(step_index)
     project.completed_steps = sorted(completed)
-    project.save(update_fields=["completed_steps", "reference", "updated_at"])
+    project.completed_at = (project.completed_at or timezone.now()) if project.steps and len(completed) == len(project.steps) else None
+    project.save(update_fields=["completed_steps", "completed_at", "reference", "updated_at"])
     return JsonResponse({"project": _serialize(project)})
 
 
@@ -288,7 +289,8 @@ def restart_project(request, project_id):
     if not any(choice['id']==project.recommendation_id for choice in choices):
         return JsonResponse({'detail':'This project no longer matches current guidance. Assess the material again.'},status=400)
     project.completed_steps = []
+    project.completed_at = None
     project.reference = {**(project.reference or {}), '_progress_started_at':
                          (project.reference or {}).get('_progress_started_at') or timezone.now().isoformat()}
-    project.save(update_fields=['completed_steps','reference','updated_at'])
+    project.save(update_fields=['completed_steps','completed_at','reference','updated_at'])
     return JsonResponse({'project':_serialize(project)})

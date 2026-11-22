@@ -54,7 +54,7 @@ class ContentAdmin(admin.ModelAdmin):
         return cesd_access(request) or super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
-        # The web workflow withdraws content/cancels schedules instead of deleting.
+        # Keep deletion in the web panel's explicit confirmation and audit workflow.
         return False
 
     def get_form(self, request, obj=None, **kwargs):
@@ -96,10 +96,14 @@ class AnnouncementAdmin(PublishedContentAdmin):
 @admin.register(Schedule)
 class ScheduleAdmin(ContentAdmin):
     form = ScheduleForm
-    list_display = ('waste_type', 'barangay', 'collection_date', 'start_time', 'end_time', 'status', 'updated_by')
-    list_filter = ('status', 'waste_type', 'barangay')
-    search_fields = ('barangay', 'waste_type', 'notes')
+    list_display = ('collection', 'barangay', 'collection_date', 'start_time', 'end_time', 'status', 'updated_by')
+    list_filter = ('status', 'barangay')
+    search_fields = ('barangay', 'notes')
     date_hierarchy = 'collection_date'
+
+    @admin.display(description='Collection')
+    def collection(self, obj):
+        return 'General Collection'
 
 
 class OwnerReadOnlyAdmin(admin.ModelAdmin):

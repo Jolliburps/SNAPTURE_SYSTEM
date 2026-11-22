@@ -35,6 +35,7 @@ export interface SavedRecord {
   material_type?: string; file_url?: string | null; waste_type?: string; barangay?: string; collection_date?: string
   start_time?: string; end_time?: string; notes?: string; day?: string
   status: string; updated_by: string; created_at: string; updated_at: string; type?: Resource
+  published_at?: string | null; group?: string; format?: string; legacy_file?: boolean; collection?: string
 }
 export interface Page<T> { results: T[]; count: number; pages: number; page: number }
 export interface Metadata { barangays: string[]; categories: { policies: string[]; materials: string[]; announcements: string[] } }

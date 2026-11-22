@@ -7,7 +7,7 @@ import {upcyclingRequest,type Completion} from './upcyclingApi';
 import {ScreenTransition} from './motion';
 
 type ProjectContent={title:string;description:string;creator_name:string;materials:Completion['materials'];image_url:string};
-type Post=ProjectContent & {id:number;mine:boolean;steps:Array<{instruction:string;photos:string[]}>};
+type Post=ProjectContent & {id:number;mine:boolean;steps:Array<{instruction:string;photos:string[]}>;average_rating:number|null;rating_count:number;my_rating:number|null};
 type Preview=ProjectContent & {steps:string[];photos:Array<{id:number;step_index:number;image_url:string}>};
 type Submission={post:Post} | {post:null;preview:Preview};
 type Page={posts:Post[];next_before:number|null};
@@ -24,9 +24,11 @@ function Materials({materials}:{materials:Completion['materials']}){
     {materials.map((material,i)=><Text key={i} style={u.body}>{material.quantity} × {material.name}</Text>)}</>;
 }
 
-function PostDetails({post,onUnpublish,busy}:{post:Post;onUnpublish:()=>void;busy:boolean}){
+function PostDetails({post,onUnpublish,busy,onRate}:{post:Post;onUnpublish:()=>void;busy:boolean;onRate?:(score:number)=>void}){
   const [expanded,setExpanded]=useState(false);
   return <View style={u.card}><ProjectSummary project={post}/>
+    <Text style={u.body}>{post.rating_count?`${post.average_rating?.toFixed(1)}/5 (${post.rating_count} resident ratings)`:'No resident ratings yet.'}</Text>
+    {!post.mine && onRate?<View style={u.section}><Text style={u.fieldLabel}>Your rating</Text><View style={u.row}>{[1,2,3,4,5].map(score=><Chip key={score} title={`${score} star${score===1?'':'s'}`} selected={post.my_rating===score} disabled={busy} onPress={()=>onRate(score)}/>)}</View></View>:null}
     <Materials materials={post.materials}/>
     <Action title="How I made it" expanded={expanded} onPress={()=>setExpanded(value=>!value)}/>
     {expanded?post.steps.map((step,index)=><View key={index} style={u.section}>
@@ -116,7 +118,11 @@ export default function CommunityFeed(){
     {error?<Text accessibilityRole="alert" style={u.error}>{error}</Text>:null}
     <ScreenTransition screen={selected?`post-${selected.id}`:'feed'}>
     {selected?<><Action title="Back to feed" onPress={()=>setSelected(null)}/>
-      <PostDetails key={selected.id} post={selected} busy={busy} onUnpublish={()=>confirmUnpublish(()=>{
+      <PostDetails key={selected.id} post={selected} busy={busy} onRate={score=>{void run(async()=>{
+        const result=await upcyclingRequest<{post:Post}>(`community-feed/${selected.id}/rating/`,'POST',{score});
+        setSelected(result.post);
+        setPage(current=>current?{...current,posts:current.posts.map(post=>post.id===result.post.id?result.post:post)}:current);
+      });}} onUnpublish={()=>confirmUnpublish(()=>{
         void run(async()=>{
           await upcyclingRequest(`community-feed/${selected.id}/`,'DELETE');
           setSelected(null);await load();
@@ -127,6 +133,7 @@ export default function CommunityFeed(){
       {page?.posts.length===0?<Text style={u.body}>No projects have been shared yet.</Text>:null}
       {page?.posts.map(post=><View key={post.id} style={u.card}>
         <ProjectSummary project={post}/>
+        <Text style={u.small}>{post.rating_count?`${post.average_rating?.toFixed(1)}/5 (${post.rating_count} resident ratings)`:'No resident ratings yet.'}</Text>
         <Action title={`View project: ${post.title}`} label="View project" disabled={busy} onPress={()=>{void run(async()=>{
           const result=await upcyclingRequest<{post:Post}>(`community-feed/${post.id}/`);
           setSelected(result.post);

@@ -35,7 +35,7 @@ from .models import Activity, Announcement, Material, Policy, Schedule, StaffAcc
 
 
 def audit(actor, action, record):
-    label = f'{record.waste_type} · {record.barangay} · {record.collection_date}' if isinstance(record, Schedule) else (getattr(record, 'title', None) or getattr(record, 'email', None) or str(record))
+    label = f'General Collection · {record.barangay} · {record.collection_date}' if isinstance(record, Schedule) else (getattr(record, 'title', None) or getattr(record, 'email', None) or str(record))
     Activity.objects.create(actor=actor, action=action, record_type=record.__class__.__name__,
         record_id=str(record.pk), record_label=label[:180])
 
@@ -249,6 +249,7 @@ def record_json(row):
     result = {'id': row.pk, 'created_at': row.created_at.isoformat(), 'updated_at': row.updated_at.isoformat(),
         'updated_by': row.updated_by.profile.display_name or row.updated_by.email, 'status': row.status}
     if isinstance(row, Schedule):
+        result['collection'] = 'General Collection'
         result.update({f: getattr(row, f) for f in ['waste_type', 'barangay', 'notes']})
         result.update(collection_date=row.collection_date.isoformat(), start_time=row.start_time.strftime('%H:%M'),
             end_time=row.end_time.strftime('%H:%M'), day=row.collection_date.strftime('%A'))
@@ -257,8 +258,11 @@ def record_json(row):
         result.update({f: getattr(row, f) for f in ['title', 'category', 'description']})
         kind = 'policies' if isinstance(row, Policy) else 'materials'
         result['file_url'] = f'/api/cesd/files/{kind}/{row.pk}/' if getattr(row, 'attachment', None) else None
+        extension = Path(row.attachment.name).suffix.upper().lstrip('.') if getattr(row, 'attachment', None) else ''
+        result['format'] = 'JPG' if extension == 'JPEG' else extension or 'Text'
+        result['legacy_file'] = extension in {'MP4', 'WEBM', 'WEBP'}
         if isinstance(row, Policy):
-            result.update(content=row.content, effective_date=row.effective_date.isoformat())
+            result.update(content=row.content, effective_date=row.effective_date.isoformat() if row.effective_date else None)
         elif isinstance(row, Material):
             result['material_type'] = row.material_type
     return result
@@ -316,27 +320,44 @@ def dashboard(request):
         unknown += rows.filter(status='Published', published_at__isnull=True).count()
         pending = updated.filter(status='Draft')
         counts[kind + '_drafts'] = pending.count()
-        drafts.append([{'type': kind, **record_json(row)} for row in pending[:3]])
+        drafts.append([{'type': kind, **record_json(row)} for row in pending[:4]])
         # CESD personnel can already see both Draft and Published content.
         recent[kind] = [record_json(row) for row in updated[:3]]
     schedules = Schedule.objects.filter(collection_date__gte=start, collection_date__lt=finish).select_related('updated_by', 'updated_by__profile').order_by('collection_date', 'start_time', 'pk')
     counts['schedules'] = schedules.count()
     counts['drafts'] = sum(counts.pop(kind + '_drafts') for kind in ('policies', 'materials', 'announcements'))
+    from .experience import completed_rows, trends, posts, post_json, legacy_undated
+    completions = list(completed_rows(start, min(finish - timedelta(days=1), timezone.localdate())))
+    resource_drafts = [row for group in drafts for row in group if row['type'] != 'announcements']
+    resource_drafts.sort(key=lambda row: row['updated_at'], reverse=True)
+    counts['resource_drafts'] = Policy.objects.filter(status='Draft', updated_at__gte=lower, updated_at__lt=upper).count() + Material.objects.filter(status='Draft', updated_at__gte=lower, updated_at__lt=upper).count()
     return JsonResponse({'month': month, 'timezone': str(zone), 'start': start.isoformat(),
         'end': (finish - timedelta(days=1)).isoformat(), 'counts': counts,
         'unknown_publication_dates': unknown,
+        'analytics': trends(completions, start, finish - timedelta(days=1)),
+        'unknown_completion_dates': legacy_undated(),
+        'resource_drafts': resource_drafts[:4],
+        'community': [post_json(post) for post in posts().order_by('-published_at', '-pk')[:3]],
         'mobile_activity': mobile_activity(start, finish - timedelta(days=1)),
         'drafts': list(merge(*drafts, key=lambda row: (row['updated_at'], row['id'], row['type']), reverse=True))[:3],
         'schedules': [record_json(row) for row in schedules[:3]], **recent})
 
 
 @staff_required()
-@require_http_methods(['GET', 'POST'])
+@require_http_methods(['GET', 'POST', 'DELETE'])
 def records(request, resource, pk=None):
     if resource not in RESOURCES:
         raise Http404()
     model, form_class = RESOURCES[resource]
     row = get_object_or_404(model, pk=pk) if pk else None
+    if request.method == 'DELETE':
+        if row is None:
+            return JsonResponse({'detail': 'Select a record to delete.'}, status=400)
+        with transaction.atomic():
+            audit(request.user, 'Deleted ' + row._meta.model_name, row)
+            row.delete()
+        # FileField storage is intentionally retained; cleanup is a separate retention task.
+        return JsonResponse({'deleted': True})
     if request.method == 'POST':
         form = form_class(request.POST, request.FILES, instance=row)
         if not form.is_valid():
@@ -352,7 +373,11 @@ def records(request, resource, pk=None):
     rows = model.objects.select_related('updated_by', 'updated_by__profile').order_by('-updated_at', '-pk')
     search = request.GET.get('search', '').strip()
     if search:
-        rows = rows.filter(Q(waste_type__icontains=search) | Q(barangay__icontains=search)) if resource == 'schedules' else rows.filter(Q(title__icontains=search) | Q(description__icontains=search))
+        if resource == 'schedules':
+            if search.casefold() not in 'general collection':
+                rows = rows.filter(Q(barangay__icontains=search) | Q(notes__icontains=search))
+        else:
+            rows = rows.filter(Q(title__icontains=search) | Q(description__icontains=search))
     for field in ['status', 'category', 'material_type', 'waste_type', 'barangay']:
         if request.GET.get(field) and field in {f.name for f in model._meta.fields}:
             rows = rows.filter(**{field: request.GET[field]})
@@ -362,6 +387,12 @@ def records(request, resource, pk=None):
         except ValueError:
             return JsonResponse({'detail': 'Month must use YYYY-MM.'}, status=400)
         rows = rows.filter(collection_date__year=start.year, collection_date__month=start.month)
+    if resource == 'announcements' and request.GET.get('month'):
+        try:
+            month_start = date.fromisoformat(request.GET['month'] + '-01')
+        except ValueError:
+            return JsonResponse({'detail': 'Month must use YYYY-MM.'}, status=400)
+        rows = rows.filter(published_at__year=month_start.year, published_at__month=month_start.month)
     page = Paginator(rows, 10).get_page(request.GET.get('page', 1))
     return JsonResponse({'results': [record_json(r) for r in page], 'count': page.paginator.count, 'pages': page.paginator.num_pages, 'page': page.number})
 
@@ -409,7 +440,7 @@ def file_view(request, resource, pk):
         response['Content-Range'] = f'bytes {start}-{end}/{size}'
         response['Content-Length'] = end - start + 1
     else:
-        response = FileResponse(file, content_type=content_type)
+        response = FileResponse(file, content_type=content_type, filename=f'{row.title}{Path(row.attachment.name).suffix}', as_attachment=Path(row.attachment.name).suffix.lower() == '.docx')
     response['Accept-Ranges'] = 'bytes'
     response['X-Content-Type-Options'] = 'nosniff'
     response['X-Frame-Options'] = 'SAMEORIGIN'
@@ -470,7 +501,7 @@ def collection(request):
         start = date.fromisoformat(month + '-01')
         rows = Schedule.objects.filter(barangay__iexact=barangay, collection_date__year=start.year, collection_date__month=start.month).order_by('collection_date', 'start_time', 'pk')
         result['entries'] += [{'id': f'cesd-schedule-{row.pk}', 'date': row.collection_date.isoformat(), 'barangay': row.barangay,
-            'title': f'{row.waste_type} collection', 'status': row.status,
+            'title': 'General Collection', 'status': row.status,
             'description': f'{row.start_time:%H:%M}–{row.end_time:%H:%M}. {row.notes}', 'source': 'CESD staff schedule'} for row in rows]
         result['status'] = 'available' if result['entries'] else 'unavailable'
     return JsonResponse(result)

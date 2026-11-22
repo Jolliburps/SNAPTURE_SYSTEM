@@ -16,6 +16,7 @@ urlpatterns=[
     path('completions/<int:completion_id>/community/',community_feed.submission),
     path('community-feed/',community_feed.feed),
     path('community-feed/<int:post_id>/',community_feed.post_detail),
+    path('community-feed/<int:post_id>/rating/',community_feed.rate_post),
     path('community-feed/<int:post_id>/photos/<str:kind>/<int:photo_id>/',community_feed.post_photo),
     path('programs/<int:program_id>/submissions/',views.program_submissions),
     path('submissions/<int:submission_id>/',views.review_submission),

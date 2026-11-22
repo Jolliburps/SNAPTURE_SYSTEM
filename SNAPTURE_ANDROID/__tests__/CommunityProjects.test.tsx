@@ -9,7 +9,7 @@ jest.mock('../src/UpcyclingUI',()=>({...jest.requireActual('../src/UpcyclingUI')
 
 const summary={title:'Seed Starter Set',description:'For the garden',creator_name:'Resident',
   materials:[{name:'Bottles',quantity:3}],image_url:'/finished/'};
-const post={...summary,id:3,mine:false,steps:[{instruction:'Prepare the bottle bases',photos:['/shared/']}]};
+const post={...summary,id:3,mine:false,average_rating:null,rating_count:0,my_rating:null,steps:[{instruction:'Prepare the bottle bases',photos:['/shared/']}]};
 const press=(tree:Renderer.ReactTestRenderer,label:string)=>Renderer.act(async()=>{
   const action=tree.root.findAllByProps({accessibilityLabel:label}).find(node=>node.props.onPress);
   expect(action).toBeDefined();
@@ -29,6 +29,19 @@ test('submission previews the creator and posts only the selected evidence',asyn
   await press(tree,'Post to Community');
   expect(upcyclingRequest).toHaveBeenLastCalledWith('completions/1/community/','POST',{step_photo_ids:[8]});
   expect(JSON.stringify(tree.toJSON())).toContain('View post');
+  await Renderer.act(async()=>tree.unmount());
+});
+
+test('residents can submit a rating and see its saved average',async()=>{
+  (upcyclingRequest as jest.Mock).mockReset()
+    .mockResolvedValueOnce({posts:[post],next_before:null}).mockResolvedValueOnce({post})
+    .mockResolvedValueOnce({post:{...post,average_rating:5,rating_count:1,my_rating:5}});
+  let tree!:Renderer.ReactTestRenderer;
+  await Renderer.act(async()=>{tree=Renderer.create(<CommunityFeed/>);});
+  await press(tree,'View project: Seed Starter Set');
+  await press(tree,'5 stars');
+  expect(upcyclingRequest).toHaveBeenLastCalledWith('community-feed/3/rating/','POST',{score:5});
+  expect(JSON.stringify(tree.toJSON())).toContain('5.0/5 (1 resident ratings)');
   await Renderer.act(async()=>tree.unmount());
 });
 

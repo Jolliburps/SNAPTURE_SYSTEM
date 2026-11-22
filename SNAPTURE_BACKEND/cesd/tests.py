@@ -200,7 +200,8 @@ class CesdTests(TestCase):
             validate_upload(SimpleUploadedFile('script.svg', b'<svg/>'), 'Infographic')
         with self.assertRaises(ValidationError):
             validate_upload(SimpleUploadedFile('fake.mp4', b'not a video'), 'Video')
-        validate_upload(SimpleUploadedFile('container.mp4', b'\x00\x00\x00\x18ftypmp42' + b'\x00' * 20), 'Video')
+        with self.assertRaises(ValidationError):
+            validate_upload(SimpleUploadedFile('container.mp4', b'\x00\x00\x00\x18ftypmp42' + b'\x00' * 20), 'Video')
         root = Path(settings.MEDIA_ROOT)
         photo = root / 'profile_pictures' / 'fixture.png'
         photo.parent.mkdir(parents=True, exist_ok=True)

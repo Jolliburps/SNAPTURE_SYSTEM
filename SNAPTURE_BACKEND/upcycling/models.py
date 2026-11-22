@@ -117,6 +117,17 @@ class CommunityPost(models.Model):
     published_at = models.DateTimeField(auto_now_add=True)
 
 
+class CommunityRating(models.Model):
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name='ratings')
+    resident = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    score = models.PositiveSmallIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['post', 'resident'], name='one_resident_rating_per_post'),
+                       models.CheckConstraint(condition=models.Q(score__gte=1, score__lte=5), name='community_rating_one_to_five')]
+
+
 class Organization(models.Model):
     name=models.CharField(max_length=160)
     description=models.TextField(blank=True)

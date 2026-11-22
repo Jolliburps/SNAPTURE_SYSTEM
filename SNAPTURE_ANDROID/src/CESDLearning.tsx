@@ -47,7 +47,7 @@ export default function CESDLearning() {
         {entry.instructions.map((line, index) => <Text key={index} style={s.body}>{index + 1}. {line}</Text>)}
         {entry.file_url ? <>
           {entry.material_type === 'Infographic' && publicFileUrl(entry.file_url) ? <Image accessibilityLabel={entry.title} source={{ uri: publicFileUrl(entry.file_url) }} style={s.infographic} resizeMode="contain" onError={() => setAttachmentError('Image unavailable. Try opening the attachment or refresh references.')} /> : null}
-          <Pressable accessibilityRole="link" onPress={() => openAttachment(entry)}><Text style={s.link}>Open {entry.material_type === 'Video' ? 'video' : entry.material_type === 'Infographic' ? 'image' : 'PDF'} in browser</Text></Pressable>
+          <Pressable accessibilityRole="link" onPress={() => openAttachment(entry)}><Text style={s.link}>Open {entry.format || (entry.material_type === 'Video' ? 'legacy video' : entry.material_type === 'Infographic' ? 'image' : 'PDF')} attachment</Text></Pressable>
         </> : null}
         <Text style={s.warning}>{entry.warnings}</Text>
         <Text selectable style={s.source}>{entry.source}</Text>

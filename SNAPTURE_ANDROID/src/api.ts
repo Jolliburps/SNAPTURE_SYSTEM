@@ -277,7 +277,7 @@ export async function deleteScene(id: number) {
   const token = await getStoredToken();
   return parseResponse<{ deleted: boolean }>(await fetchWithTimeout(`${API_BASE_URL}/scenes/${id}/`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }));
 }
-export type LearningEntry = { key: string; version: number; title: string; category: string; summary: string; instructions: string[]; warnings: string; source: string; review_note: string; review_level: string; content_type?: 'policy' | 'material'; file_url?: string | null; material_type?: 'PDF Guide' | 'Infographic' | 'Video'; effective_date?: string; updated_at?: string };
+export type LearningEntry = { key: string; version: number; title: string; category: string; summary: string; instructions: string[]; warnings: string; source: string; review_note: string; review_level: string; content_type?: 'policy' | 'material'; file_url?: string | null; material_type?: 'PDF Guide' | 'DOCX' | 'Infographic' | 'Video'; format?: string; effective_date?: string | null; updated_at?: string };
 
 export function publicFileUrl(path: string) {
   // File routes are relative to the server origin, not to /api.

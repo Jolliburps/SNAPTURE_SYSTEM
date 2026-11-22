@@ -1,8 +1,9 @@
 """Resident sharing for completed projects."""
 from django.db import transaction
 from django.http import FileResponse
+from django.db.models import Avg, Count
 
-from .models import CommunityPost, CompletedProject
+from .models import CommunityPost, CommunityRating, CompletedProject
 from .views import Problem, body, endpoint
 
 PAGE_SIZE = 20
@@ -19,7 +20,10 @@ def post_row(post, actor):
         photos.setdefault(photo.step_index, []).append(
             f'/api/upcycling/community-feed/{post.pk}/photos/step/{photo.pk}/'
         )
+    ratings = post.ratings.aggregate(average=Avg('score'), count=Count('pk'))
     return {
+        'average_rating': ratings['average'], 'rating_count': ratings['count'],
+        'my_rating': post.ratings.filter(resident=actor).values_list('score', flat=True).first(),
         'id': post.pk, 'title': completion.name, 'description': completion.description,
         'creator_name': post.creator_name, 'mine': completion.user_id == actor.pk,
         'materials': completion.materials, 'published_at': post.published_at.isoformat(),
@@ -27,6 +31,22 @@ def post_row(post, actor):
         'steps': [{'instruction': step, 'photos': photos.get(index, [])}
                   for index, step in enumerate(completion.project.steps)],
     }
+
+
+@endpoint(['POST'])
+def rate_post(request, post_id):
+    post = posts().filter(pk=post_id).first()
+    if not post:
+        raise Problem('This post is unavailable.', 404)
+    if getattr(getattr(request.actor, 'profile', None), 'role', None) != 'regular' or hasattr(request.actor, 'cesd_access'):
+        raise Problem('Only residents can rate community projects.', 403)
+    if post.completion.user_id == request.actor.pk:
+        raise Problem('Rate a project shared by another resident.', 403)
+    score = body(request).get('score')
+    if type(score) is not int or not 1 <= score <= 5:
+        raise Problem('Choose a whole-number rating from 1 to 5.')
+    CommunityRating.objects.update_or_create(post=post, resident=request.actor, defaults={'score': score})
+    return {'post': post_row(post, request.actor)}
 
 
 @endpoint(['GET'])

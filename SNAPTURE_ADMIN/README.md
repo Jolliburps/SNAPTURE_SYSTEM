@@ -35,7 +35,7 @@ Sign in again after importing staff. Existing passwords work; setup/reset links 
 
 Published policies/materials appear in the mobile reference library, including infographic display and browser links for PDFs/videos. Published Announcements appear on Home. Schedules match the resident's saved barangay/month and include cancellations. These screens fetch on entry, foreground return, and explicit refresh; there are no push notifications.
 
-Dashboard and Reports include aggregate saved scan/item/project counts without resident identities or photos. Projects are selected by creation date and classified by current progress. Deleted records are excluded. Educational uploads do not change classifier classes or assessment rules. Reviewed guidance remains managed at Django `/admin/` by users with the appropriate model/review permissions. Existing projects retain their instruction snapshots.
+Dashboard analytics use recorded completion dates, including completed projects that have not been shared. Reports include resident completion totals, zero-completion residents, guide usage, and resource publication/edit activity. Community shows only explicitly shared finished photos and selected progress evidence. Private scan images and unshared procedure photos remain unavailable in the panel. Educational uploads do not change classifier classes or assessment rules. Reviewed guidance remains managed at Django `/admin/` by users with the appropriate model/review permissions. Existing projects retain their instruction snapshots.
 
 ## First-time setup and daily startup
 
@@ -59,7 +59,29 @@ For daily work, start the shared API in one terminal and `npm.cmd run dev` in an
 
 Sign in with the imported owner's credentials or those entered during owner creation. There are no default credentials. Owners create staff in **Settings → Staff Access**. New staff use individual setup links from the development mail files in `SNAPTURE_BACKEND/.local/mail`; links expire after 24 hours. No external mail provider is configured. Staff can manage content and schedules; only the owner manages staff and views the audit log.
 
-The web navigation is Dashboard, Policies & Guidelines, Educational Materials, Announcements, Collection Schedule, Reports, Settings. Published content is resident-visible; drafts are staff-only. PDF uploads allow 20 MB, infographics 10 MB, and videos 100 MB. Video uploads validate container signatures without transcoding.
+The web navigation is Dashboard, Resources, Announcements & Schedules, Community, Reports. Settings and secure Logout are in the administrator profile dropdown; there is no sidebar Sign out button. Resources has three tabs: All Resources, Policies & Ordinances, and Learning Materials. Old `/policies` and `/materials` links preserve edit parameters and open Resources. `/schedules` opens the collection tab of Announcements & Schedules. Published content is resident-visible; drafts are staff-only. PDF/DOCX uploads allow 20 MB and JPG/JPEG/PNG images allow 10 MB. New video, WEBP, and other file formats are rejected on both the client and server.
+
+## Resource and General Collection revisions
+
+Run `npm.cmd run db:migrate` on other installations to apply CESD migration `0004`. It makes policy effective dates and descriptions optional, adds DOCX as a learning-material format, and defaults newly created schedules to General Collection. The local database was backed up to `SNAPTURE_BACKEND/.local/backups/admin-resource-revisions-20261123.sqlite3` before migration. No guideline, video, or schedule records are reclassified, merged, or removed by the migration.
+
+Existing guidelines appear under Policies & Ordinances, with their stored category marked as legacy. Their editor retains that category unless a person explicitly selects Policy or Ordinance. The resource modal supports document/image browsing and dropping, Save Draft, Publish, and optional policy content/effective dates. Existing text-only policies remain editable. Category families remain fixed while editing an existing record, retaining the original record ID and associated data.
+
+Legacy video/WEBP records remain listed, editable, and viewable through their existing attachment links. Replacements must use one of the new allowed formats. DOCX files download for viewing in a document reader; PDF and image files have in-panel previews. Stored files use the existing private/publication-aware download endpoint. DOCX validation verifies bounded ZIP/XML structure, image validation checks actual decoded format, and PDF validation retains the existing signature check.
+
+Announcements & Schedules uses one Add chooser for both creation paths. Schedule forms no longer submit waste types. New schedules use General Collection; edits retain legacy waste types internally without displaying distinctions. Every previous schedule keeps its own ID, barangay, date/time, notes, and status. The mobile schedule endpoint also presents General Collection.
+
+View, Edit, and Delete actions are available on resources, announcements, and schedules. Deletion identifies the selected record in a confirmation dialog, requires the existing staff session and CSRF validation, and records an audit entry. Cancellation and failed requests keep the record. Successful deletion removes the selected record from current lists and resident endpoints; stored attachment files are retained for separate retention/cleanup decisions.
+
+## Approved administration UI update
+
+Run `npm.cmd run db:migrate` on each installation before using the updated panel. This adds a nullable completion timestamp for checkbox-based projects and a resident rating table; it does not rewrite existing content or infer historical dates. The local development database was backed up under `SNAPTURE_BACKEND/.local/backups/admin-ui-before-migration-20261123.sqlite3` before applying these migrations.
+
+Completion totals use `CompletedProject.completed_at`, or the new `UserProject.completed_at` for a completed checkbox-based project without a completion record. Each project is counted once. Earlier finished checkbox projects without a completion date are reported as undated and excluded from period analytics. No creation/edit date is substituted. Future days are omitted from trend observations. Material grouping uses the saved primary material label, source classification, or recorded project material, with `Unspecified` when absent; it never groups a project repeatedly by its materials list.
+
+Reports use one applied date, barangay, and resident-search scope for cards, totals, details and exports. CSV exports include every matching record. Resource Activity includes resources published or last updated in the period, separately labels the dates, and counts publication totals using the recorded publication timestamp. The existing models retain the latest publication transition rather than a complete publication-event history. Announcements currently have an all-resident audience; no new targeting is implied.
+
+Community ratings are one saved 1–5 score per resident/post. The resident Community feed supports submitting or updating a rating; administrators and project creators cannot rate that post. Unrated projects show an empty state. Native Android users must rebuild/install the updated app to access the new rating controls. Resident procedures have no separate narrative field: the administrator modal presents selected progress photos as evidence and labels the stored guide instructions separately.
 
 ## Verification
 

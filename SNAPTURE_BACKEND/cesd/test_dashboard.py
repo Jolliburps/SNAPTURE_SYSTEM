@@ -47,7 +47,7 @@ class DashboardTests(TestCase):
                         model.objects.filter(pk=draft.pk).update(updated_at=stamp)
                     Schedule.objects.create(updated_by=self.staff, waste_type='Recyclable', barangay='Molino 1', collection_date=stamp.date(), start_time='08:00', end_time='12:00')
                 data = self.dashboard(month)
-                self.assertEqual(data['counts'], {'policies': 2, 'materials': 2, 'announcements': 2, 'drafts': 6, 'schedules': 2})
+                self.assertEqual(data['counts'], {'policies': 2, 'materials': 2, 'announcements': 2, 'drafts': 6, 'schedules': 2, 'resource_drafts': 4})
                 self.assertEqual(data['end'], month + '-' + str(days))
                 self.assertEqual(data['timezone'], 'Asia/Manila')
                 self.assertEqual(len(data['drafts']), 3)
@@ -87,7 +87,7 @@ class DashboardTests(TestCase):
     def test_defaults_empty_validation_and_permissions(self):
         response = self.client.get('/api/cesd/dashboard/')
         self.assertEqual(response.json()['month'], timezone.localdate().strftime('%Y-%m'))
-        self.assertEqual(response.json()['counts'], dict(policies=0, materials=0, announcements=0, schedules=0, drafts=0))
+        self.assertEqual(response.json()['counts'], dict(policies=0, materials=0, announcements=0, schedules=0, drafts=0, resource_drafts=0))
         for month in ['2026-13', '2026-2', 'invalid', '0000-01', '9999-12']:
             self.assertEqual(self.client.get('/api/cesd/dashboard/', {'month': month}).status_code, 400)
         self.client.logout()

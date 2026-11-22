@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, CalendarDays, FileText, House, Settings } from 'lucide-react'
+import { BarChart3, CalendarDays, Layers, House, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface NavigationItem {
@@ -10,10 +10,8 @@ export interface NavigationItem {
 
 export const navigation: NavigationItem[] = [
   { path: '/dashboard', label: 'Dashboard', description: 'Overview of system information and key statistics', icon: House },
-  { path: '/policies', label: 'Policies & Guidelines', description: 'Manage waste management policies, guidelines, and ordinances', icon: FileText },
-  { path: '/materials', label: 'Educational Materials', description: 'Manage educational materials for waste management awareness', icon: BookOpen },
-  { path: '/announcements', label: 'Announcements', description: 'Publish local updates to mobile Home', icon: FileText },
-  { path: '/schedules', label: 'Collection Schedule', description: 'Manage waste collection schedules per barangay', icon: CalendarDays },
+  { path: '/resources', label: 'Resources', description: 'Manage policies, guidelines and learning materials', icon: Layers },
+  { path: '/announcements', label: 'Announcements & Schedules', description: 'Manage community announcements and collection schedules', icon: CalendarDays },
+  { path: '/community', label: 'Community', description: 'Explore shared resident projects', icon: Users },
   { path: '/reports', label: 'Reports', description: 'Report on saved content and collection schedules', icon: BarChart3 },
-  { path: '/settings', label: 'Settings', description: 'Manage your account settings and staff access', icon: Settings },
 ]
