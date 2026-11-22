@@ -9,8 +9,10 @@ import TutorialPhoto,{PhotoCredits} from './TutorialPhoto';
 import type {UserProject} from './api';
 import {getPhotoProject,listInventory,upcyclingRequest,type Lot,type PhotoProject} from './upcyclingApi';
 import {Action,Field,PrivatePhoto,Hero,Badge,u} from './UpcyclingUI';
+import {ProjectSubmission} from './CommunityProjects';
+import {ScreenTransition} from './motion';
 
-export default function PhotoProjectGuide({initial,onDone,onBusyChange,onChange}:{initial:UserProject;onDone:()=>void;onBusyChange?:(v:boolean)=>void;onChange?:(p:UserProject)=>void}){
+export default function PhotoProjectGuide({initial,onDone,onBusyChange,onChange,renderFooter}:{initial:UserProject;onDone:()=>void;onBusyChange?:(v:boolean)=>void;onChange?:(p:UserProject)=>void;renderFooter?:(busy:boolean)=>React.ReactNode}){
   const [project,setProject]=useState<PhotoProject>(initial),[index,setIndex]=useState(()=>Math.max(0,initial.steps.findIndex((_,i)=>!initial.completed_steps.includes(i))));
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[name,setName]=useState(initial.title),[description,setDescription]=useState(''),[feedback,setFeedback]=useState('');
   const [materials,setMaterials]=useState([{name:initial.material,quantity:'1'}]),[lots,setLots]=useState<Lot[]>([]),[usage,setUsage]=useState<Record<number,string>>({});
@@ -49,7 +51,7 @@ export default function PhotoProjectGuide({initial,onDone,onBusyChange,onChange}
     const response=await upcyclingRequest<{project:PhotoProject}>('completions/','POST',{project_id:project.id,name,description,feedback,materials:materials.map(m=>({name:m.name.trim(),quantity:Number(m.quantity)})),usage:Object.entries(usage).filter(([,qty])=>qty.trim()).map(([id,qty])=>({lot_id:Number(id),quantity:Number(qty)}))});accept(response.project);
   })}]);
   const allDone=project.steps.length>0 && project.steps.every((_,i)=>project.completed_steps.includes(i));
-  if(!project.steps.length)return <Text style={u.error}>No project instructions are available.</Text>;
+  if(!project.steps.length)return <ScrollView contentContainerStyle={u.page}><Text style={u.error}>No project instructions are available.</Text>{renderFooter?.(busy)}</ScrollView>;
   const reference=project.reference?.photos;
   const stepPhotos=reference?.steps.filter(photo=>photo.step_index===index && !!photo.url) || [];
   return <ScrollView contentContainerStyle={u.page} keyboardShouldPersistTaps="handled">
@@ -65,8 +67,8 @@ export default function PhotoProjectGuide({initial,onDone,onBusyChange,onChange}
     <View style={u.row}>{project.steps.map((_,i)=><View key={i} style={[u.stepCircle,(project.completed_steps.includes(i) || index===i) && u.stepCircleActive]}><Text style={[u.stepNumber,(project.completed_steps.includes(i) || index===i) && {color:'#fff'}]}>{project.completed_steps.includes(i)?'✓':i+1}</Text></View>)}</View>
     <Action title="About photo checks" variant="ghost" expanded={showNotes} disabled={busy} onPress={()=>setShowNotes(v=>!v)}/>
     {showNotes?<Text style={u.small}>{project.verification_capabilities?.human_assisted?'Progress counts your explicit confirmations with saved photos. These photos document your work; they have not passed AI verification.':'Progress counts verified steps. A photo marked “AI checked” has also passed automatic checking. Other photos are records of your work.'}</Text>:null}</View>
-    {project.completion_record?<View style={u.card}><Text style={u.heading}>Saved in My Projects</Text><PrivatePhoto path={project.completion_record.image_url} label="Finished project"/><Text style={u.body}>{project.completion_record.name}</Text><Text style={u.small}>{project.completion_record.verification_status.replace(/_/g,' ')} · {new Date(project.completion_record.completed_at).toLocaleDateString()}</Text><Text style={u.body}>{project.completion_record.description}</Text></View>:<>
-      <View style={u.card}><Badge text={index===project.steps.length-1?'The finishing touch':`Step ${index+1} of ${project.steps.length}`}/><Text style={[u.heading,{fontSize:21,lineHeight:30}]}>{project.steps[index]}</Text>
+    {project.completion_record?<View style={u.card}><Text style={u.heading}>Saved in My Projects</Text><PrivatePhoto path={project.completion_record.image_url} label="Finished project"/><Text style={u.body}>{project.completion_record.name}</Text><Text style={u.small}>{project.completion_record.verification_status.replace(/_/g,' ')} · {new Date(project.completion_record.completed_at).toLocaleDateString()}</Text><Text style={u.body}>{project.completion_record.description}</Text><ProjectSubmission key={project.completion_record.id} completion={project.completion_record}/></View>:<>
+      <ScreenTransition screen={`step-${index}`} style={u.card}><Badge text={index===project.steps.length-1?'The finishing touch':`Step ${index+1} of ${project.steps.length}`}/><Text style={[u.heading,{fontSize:21,lineHeight:30}]}>{project.steps[index]}</Text>
       <Text style={u.small}>{project.verification_capabilities?.human_assisted?'Finish the action safely, inspect the result against this instruction, then confirm and photograph it. A separate whole-product photo follows the last step.':project.verification_capabilities?'Finish the action safely, then scan its visible result. A separate whole-product submission follows the last step.':index===project.steps.length-1?'Show the result of this step.':'When you finish, take a clear photo of what you made in this step.'}</Text>
       {project.reference?.suitability_requirements?.checkpoint_criteria?.[index]?<Text style={u.body}>Show: {project.reference.suitability_requirements.checkpoint_criteria[index]}</Text>:null}
       {stepPhotos.length?<View style={u.section}>
@@ -81,7 +83,7 @@ export default function PhotoProjectGuide({initial,onDone,onBusyChange,onChange}
       {!project.completed_steps.includes(index) && project.verification_capabilities?.step_available?<Action title="Scan current step" label="Scan this step" variant="primary" disabled={busy || project.steps.some((_,i)=>i<index && !project.completed_steps.includes(i))} onPress={()=>setScanning(true)}/>:null}
       {!project.completed_steps.includes(index) && project.verification_capabilities?.human_assisted?<Action title="Confirm and photograph this step" variant="primary" disabled={busy || project.steps.some((_,i)=>i<index && !project.completed_steps.includes(i))} onPress={assistedCapture}/>:null}
       {!project.completed_steps.includes(index) && !project.verification_capabilities?<Action title="Take step photo" label={busy?'Saving your photo…':'Take a progress photo'} variant="primary" disabled={busy || project.steps.some((_,i)=>i<index && !project.completed_steps.includes(i))} onPress={capture}/>:null}
-      </View>
+      </ScreenTransition>
       <View style={u.buttonRow}><View style={u.buttonSlot}><Action title="Previous step" label="Previous" variant="ghost" disabled={busy || index===0} onPress={()=>setIndex(index-1)}/></View><View style={u.buttonSlot}><Action title="Next step" disabled={busy || !project.completed_steps.includes(index) || index>=project.steps.length-1} onPress={()=>setIndex(index+1)}/></View></View>
       {allDone && project.verification_capabilities?<FinalProductPanel project={project} busy={busy} onRequest={fn=>{run(fn);}} onChange={accept}/>:null}
       {allDone?<View style={u.card}>
@@ -98,5 +100,6 @@ export default function PhotoProjectGuide({initial,onDone,onBusyChange,onChange}
     {error?<Text accessibilityRole="alert" style={u.error}>{error}</Text>:null}
     <Action title="Refresh project" variant="ghost" disabled={busy} onPress={()=>run(async()=>{accept((await getPhotoProject(project.id)).project);})}/>
     <Action title="Back to My Projects" variant="ghost" disabled={busy} onPress={onDone}/>
+    {renderFooter?.(busy)}
   </ScrollView>;
 }

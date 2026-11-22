@@ -1,7 +1,45 @@
 import React from 'react';
-import {Image,Linking,Pressable,StyleSheet,Text,View} from 'react-native';
+import {Image,StyleSheet,Text,View} from 'react-native';
 import type {MaterialGuide} from './api';
-import sources from './assets/material-examples/sources.json';
+import SwipeCards from './SwipeCards';
+
+const WASTE_EXAMPLE_PHOTOS: Record<string, readonly number[]> = {
+  pete_bottles: [
+    require('./assets/material-examples/waste/pete_bottles-1.jpg'),
+    require('./assets/material-examples/waste/pete_bottles-2.jpg'),
+    require('./assets/material-examples/waste/pete_bottles-3.jpg'),
+  ],
+  hdpe_containers: [
+    require('./assets/material-examples/waste/hdpe_containers-1.jpg'),
+    require('./assets/material-examples/waste/hdpe_containers-2.jpg'),
+    require('./assets/material-examples/waste/hdpe_containers-3.jpg'),
+  ],
+  cardboard: [
+    require('./assets/material-examples/waste/cardboard-1.jpg'),
+    require('./assets/material-examples/waste/cardboard-2.jpg'),
+    require('./assets/material-examples/waste/cardboard-3.jpg'),
+  ],
+  paper: [
+    require('./assets/material-examples/waste/paper-1.jpg'),
+    require('./assets/material-examples/waste/paper-2.jpg'),
+    require('./assets/material-examples/waste/paper-3.jpg'),
+  ],
+  fabric_scraps: [
+    require('./assets/material-examples/waste/fabric_scraps-1.jpg'),
+    require('./assets/material-examples/waste/fabric_scraps-2.jpg'),
+    require('./assets/material-examples/waste/fabric_scraps-3.jpg'),
+  ],
+  coconut_shells: [
+    require('./assets/material-examples/waste/coconut_shells-1.jpg'),
+    require('./assets/material-examples/waste/coconut_shells-2.jpg'),
+    require('./assets/material-examples/waste/coconut_shells-3.jpg'),
+  ],
+  dry_untreated_wood_scraps: [
+    require('./assets/material-examples/waste/dry_untreated_wood_scraps-1.jpg'),
+    require('./assets/material-examples/waste/dry_untreated_wood_scraps-2.jpg'),
+    require('./assets/material-examples/waste/dry_untreated_wood_scraps-3.jpg'),
+  ],
+};
 
 export const MATERIAL_EXAMPLE_PHOTOS:Record<string,number>={
   pete_bottles:require('./assets/material-examples/pete_bottles.jpg'),
@@ -23,16 +61,25 @@ const GUIDES:Record<string,{checks:string;prepare:string;limit:string}>={
 };
 
 export default function MaterialConditionGuide({guide}:{guide:MaterialGuide}){
-  const content=GUIDES[guide.label],photo=MATERIAL_EXAMPLE_PHOTOS[guide.label],credit=sources.find(row=>row.label===guide.label);
+  const content=GUIDES[guide.label];
   if(!content)return null;
+  const photos=WASTE_EXAMPLE_PHOTOS[guide.label];
+  const cards=guide.examples.slice(0,photos.length).map((example,index)=>({
+    key:example,
+    render:(nearby:boolean)=><>
+      <View style={s.photoFrame}>
+        {nearby?<Image source={photos[index]} resizeMode="contain" resizeMethod="resize"
+          accessibilityLabel={example} style={s.photo}/>:null}
+      </View>
+      <Text style={s.caption}>{example}</Text>
+    </>,
+  }));
   return <>
     <View style={s.card}>
       <Text accessibilityRole="header" style={s.heading}>Common examples</Text>
-      {photo?<Image source={photo} resizeMode="contain" accessibilityLabel={`${guide.title}: common example reference`} style={s.photo}/>:null}
-      {credit?<Text style={s.caption}>{credit.caption}</Text>:null}
-      {guide.examples.map(example=><Text key={example} style={s.body}>{'• '}{example}</Text>)}
-      <Text style={s.note}>Reference examples only. Appearance does not confirm resin type, previous contents, treatment history or upcycling suitability.</Text>
-      {credit?<Pressable accessibilityRole="link" accessibilityLabel={`Photo source for ${guide.title}`} onPress={()=>Linking.openURL(credit.source)} style={s.credit}><Text style={s.link}>Photo source: Pexels · Pexels License</Text></Pressable>:null}
+      {cards.length>1?<Text style={s.body}>Swipe to see the other examples.</Text>:null}
+      {cards.length?<SwipeCards name="waste example" cards={cards} cardStyle={s.exampleCard}/>:null}
+      <Text style={s.note}>Illustrations of common examples. Check material markings, previous contents and treatment history separately.</Text>
     </View>
     <View style={s.card}>
       <Text accessibilityRole="header" style={s.heading}>Condition requirements</Text>
@@ -44,4 +91,14 @@ export default function MaterialConditionGuide({guide}:{guide:MaterialGuide}){
     <View style={s.card}><Text accessibilityRole="header" style={s.heading}>Preparation</Text><Text style={s.body}>{content.prepare}</Text><Text style={s.note}>Preparation is not approval. Scan the item and resolve missing condition details before starting a project.</Text></View>
   </>;
 }
-const s=StyleSheet.create({card:{padding:18,borderRadius:18,borderWidth:1,borderColor:'#dce9df',backgroundColor:'#fff',marginBottom:16},heading:{fontSize:18,lineHeight:25,fontWeight:'700',color:'#143f30',marginBottom:12},subheading:{fontSize:15,lineHeight:22,fontWeight:'700',color:'#143f30',marginTop:8,marginBottom:8},body:{fontSize:14,lineHeight:22,color:'#35483e',marginBottom:8},note:{fontSize:13,lineHeight:21,color:'#63756a',marginTop:8},photo:{height:190,width:'100%',borderRadius:12,backgroundColor:'#f2f6f1',marginBottom:12},caption:{fontSize:13,lineHeight:20,color:'#42584b',marginBottom:10},credit:{minHeight:44,justifyContent:'center'},link:{fontSize:12,lineHeight:19,color:'#176b45'}});
+const s=StyleSheet.create({
+  card:{padding:18,borderRadius:18,borderWidth:1,borderColor:'#dce9df',backgroundColor:'#fff',marginBottom:16},
+  heading:{fontSize:18,lineHeight:25,fontWeight:'700',color:'#143f30',marginBottom:12},
+  subheading:{fontSize:15,lineHeight:22,fontWeight:'700',color:'#143f30',marginTop:8,marginBottom:8},
+  body:{fontSize:14,lineHeight:22,color:'#35483e',marginBottom:8},
+  note:{fontSize:13,lineHeight:21,color:'#63756a',marginTop:8},
+  exampleCard:{padding:0},
+  photoFrame:{width:'100%',aspectRatio:1,maxHeight:270,backgroundColor:'#edf4ee',borderTopLeftRadius:22,borderTopRightRadius:22,overflow:'hidden'},
+  photo:{width:'100%',height:'100%'},
+  caption:{fontSize:15,lineHeight:21,fontWeight:'700',color:'#143f30',paddingHorizontal:14,paddingVertical:10},
+});

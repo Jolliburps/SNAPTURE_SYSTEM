@@ -21,8 +21,6 @@ export default function IdeaDetails({idea,showHeading=true}:{idea:Idea;showHeadi
     {idea.conditions?.length?<><Text style={s.heading}>Conditions to check</Text>{idea.conditions.map((line,index)=><Text key={index} style={s.body}>• {line}</Text>)}</>:null}
     {!pending && idea.materials.length?<><Text style={s.heading}>Materials</Text>{idea.materials.map((line,index)=><Text key={index} style={s.body}>• {line}</Text>)}</>:null}
     {!pending && idea.steps.length?<><Text style={s.heading}>{idea.status?'Reference steps':'Steps'}</Text>{idea.steps.map((line,index)=><View key={index}><Text style={s.body}>{index+1}. {line}</Text>{idea.photos?.steps.filter(photo=>photo.step_index===index).map((photo,i)=><TutorialPhoto key={i} photo={photo} label={`${idea.title}: step ${index+1} reference`}/>)}</View>)}</>:null}
-    {idea.source?<><Text style={s.heading}>Source</Text><Text selectable style={s.source}>{idea.source}</Text></>:null}
-    {idea.review_note?<Text style={s.source}>{idea.review_note}</Text>:null}
     {!pending?<PhotoCredits photos={idea.photos}/>:null}
     <Text style={s.source}>{idea.status?'Read-only idea. Saving or starting a tracked project requires a separately published expert-reviewed recommendation matching the item.':'Select a recommendation after scanning to save it. Start it from My projects on Home when you are ready to track steps.'}</Text>
   </View>;

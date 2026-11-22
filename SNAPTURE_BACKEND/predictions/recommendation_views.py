@@ -4,6 +4,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from core.auth import require_api_user
+from core.home_tutorials import home_tutorials
 from core.recommendation_requests import generate, revision
 from .models import PredictionRecord
 
@@ -30,4 +31,5 @@ def request_recommendations(request, prediction_id):
                              'screening': screening}, status=409)
     return JsonResponse({'prediction_id': record.id, 'scene_id': getattr(getattr(record, 'scene_item', None), 'scene_id', None),
                          'screening': screening, 'revision': revision(record), 'recommendations': choices,
+                         'reference_tutorials': home_tutorials(record.decision),
                          'status': 'available' if choices else 'no_matching_project'})

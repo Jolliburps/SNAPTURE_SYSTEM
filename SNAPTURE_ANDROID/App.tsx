@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
+  Keyboard,
   Linking,
   Pressable,
   ScrollView,
@@ -15,21 +16,27 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, type CameraRef, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Leaf from 'lucide-react-native/icons/leaf';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 
 import { confirmPasswordReset, deleteAllPredictions, deletePrediction, getAdminOverview, getAdminPredictionDetail, getCurrentUser, getMaterials, listPredictions, loginUser, logoutUser, registerUser, requestPasswordReset, updatePrediction, type AdminOverview, type AdminPredictionDetail, type ApiUser, type MaterialGuide, type Prediction, type PredictionSummary } from './src/api';
 import { BottomNavigation, MainExperience, type MainRoute } from './src/MainExperience';
 import AssessmentScreen from './src/AssessmentScreen';
 import ScanSession from './src/ScanSession';
+import AppOverview from './src/AppOverview';
+import {MotionProvider,ScreenTransition} from './src/motion';
 import { ScreenHeader } from './src/UpcyclingUI';
 import GalleryThumbnail from './src/GalleryThumbnail';
 import ScreeningOutcome from './src/ScreeningOutcome';
 import UpcyclingRecommendations from './src/UpcyclingRecommendations';
 import SceneResults, { QualityFeedback } from './src/SceneResults';
 import {MATERIAL_NAMES,materialReview} from './src/detectionPresentation';
-import { imageUrl } from './src/api';
+import { finishAppOverview, imageUrl } from './src/api';
 import SavedScanReview from './src/SavedScanReview';
 import PasswordField from './src/PasswordField';
+import BarangayPickerModal from './src/BarangayPickerModal';
 import MaterialIdeaReferences from './src/MaterialIdeaReferences';
+import {isPhotoLibraryIdea} from './src/recommendationOrder';
 import MaterialConditionGuide from './src/MaterialConditionGuide';
 import {neutralPublicText} from './src/PublicText';
 import ProjectGuide from './src/ProjectGuide';
@@ -50,6 +57,7 @@ type Screen =
   | 'forgot-password'
   | 'admin-login'
   | 'admin-dashboard'
+  | 'app-overview'
   | 'home'
   | 'learn'
   | 'waste'
@@ -236,7 +244,7 @@ function App() {
     getCurrentUser().then((user) => {
       if (user) {
         setCurrentUser(user);
-        setScreen(user.role === 'admin' ? 'admin-dashboard' : 'home');
+        setScreen(user.role === 'admin' ? 'admin-dashboard' : user.overview_pending ? 'app-overview' : 'home');
       }
     }).catch(() => undefined);
   }, []);
@@ -261,8 +269,9 @@ function App() {
         ? await loginUser(email.trim(), password)
         : await registerUser(email.trim(), password, displayName.trim(), barangay.trim());
       setCurrentUser(payload.user);
-      if (mode === 'register') showSuccess('Your SNAPTURE account has been created.', () => setScreen('home'));
-      else setScreen('home');
+      const destination=payload.user.overview_pending?'app-overview':'home';
+      if (mode === 'register') showSuccess('Your SNAPTURE account has been created.', () => setScreen(destination));
+      else setScreen(destination);
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Unable to complete authentication.');
     } finally {
@@ -367,18 +376,27 @@ function App() {
     if (!prediction) return;
     setScreen('assessment');
   };
+  const mainScreen=['home', 'learn', 'waste', 'profile', 'calendar', 'ideas', 'history', 'projects', 'projects-completed', 'saved', 'settings'].includes(screen);
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
+        <MotionProvider>
         <ProjectFlowContext.Provider value={project=>{setGuideReturnScreen(screen);setGuideProject(project);setScreen('project-guide');}}>
+        <ScreenTransition screen={mainScreen && screen!=='history'?'resident-tabs':screen}
+          enabled={screen!=='camera' && screen!=='admin-login' && screen!=='admin-dashboard'} style={styles.screenContent}>
         {screen === 'login' && <AuthScreen mode="login" email={email} password={password} confirmPassword={confirmPassword} displayName={displayName} barangay={barangay} setEmail={setEmail} setPassword={setPassword} setConfirmPassword={setConfirmPassword} setDisplayName={setDisplayName} setBarangay={setBarangay} onSubmit={() => submitAuth('login')} onSwitch={() => { setAuthError(''); setConfirmPassword(''); navigate('register'); }} onForgot={() => { setAuthError(''); navigate('forgot-password'); }} onBack={() => navigate('login')} error={authError} busy={authBusy} />}
         {screen === 'register' && <AuthScreen mode="register" email={email} password={password} confirmPassword={confirmPassword} displayName={displayName} barangay={barangay} setEmail={setEmail} setPassword={setPassword} setConfirmPassword={setConfirmPassword} setDisplayName={setDisplayName} setBarangay={setBarangay} onSubmit={() => submitAuth('register')} onSwitch={() => { setAuthError(''); setConfirmPassword(''); navigate('login'); }} onForgot={() => { setAuthError(''); navigate('forgot-password'); }} onBack={() => navigate('login')} error={authError} busy={authBusy} />}
         {screen === 'forgot-password' && <ForgotPasswordScreen email={email} setEmail={setEmail} onBack={() => navigate('login')} />}
         {screen === 'admin-login' && <AdminLoginScreen identifier={adminIdentifier} password={adminPassword} setIdentifier={setAdminIdentifier} setPassword={setAdminPassword} onSubmit={submitAdminAuth} onBack={() => navigate('login')} error={adminError} busy={adminBusy} />}
         {screen === 'admin-dashboard' && <AdminDashboardScreen user={currentUser} onLogout={signOut} />}
-        {['home', 'learn', 'waste', 'profile', 'calendar', 'ideas', 'history', 'projects', 'projects-completed', 'saved', 'settings'].includes(screen) && <MainShell screen={screen} navigate={navigate} user={currentUser} onUserChange={setCurrentUser} onLogout={signOut} onCategory={openCategory} onOpenScan={id=>{setRecommendationTarget(null);setSavedScanId(id);setScreen('scan-review');}} />}
+        {screen === 'app-overview' && <AppOverview onFinish={async()=>{
+          await finishAppOverview();
+          setCurrentUser(user=>user?{...user,overview_pending:false}:user);
+          setScreen('home');
+        }}/>}
+        {mainScreen && <MainShell screen={screen} navigate={navigate} user={currentUser} onUserChange={setCurrentUser} onLogout={signOut} onCategory={openCategory} onOpenScan={id=>{setRecommendationTarget(null);setSavedScanId(id);setScreen('scan-review');}} />}
         {screen==='upcycling-recommendations' && recommendationTarget && <UpcyclingRecommendations prediction={recommendationTarget.prediction} intent={recommendationTarget.intent} onBack={()=>setScreen(recommendationTarget.returnScreen)}/>}
         {screen==='scan-review' && savedScanId!==null && <SavedScanReview onProceed={openRecommendations} resumeReview={recommendationTarget?.returnScreen==='scan-review' && recommendationTarget.historyId===savedScanId?recommendationTarget.prediction:undefined} key={savedScanId} id={savedScanId} onBack={()=>navigate('history')} onRetry={startAnotherScan} onOpenGuide={async(value,ideaId)=>{const response=await startProject(value.id,ideaId);setGuideReturnScreen('scan-review');setGuideProject(response.project);setScreen('project-guide');}}/>}
         {screen === 'material-detail' && selectedCategory && <MaterialDetailScreen label={selectedCategory} navigate={navigate} onBack={() => navigate(categoryReturn)} />}
@@ -392,8 +410,10 @@ function App() {
         {screen === 'questions' && <LiveQuestionsScreen quantity={quantity} setQuantity={setQuantity} condition={condition} setCondition={setCondition} previousContents={previousContents} setPreviousContents={setPreviousContents} availableMaterials={availableMaterials} setAvailableMaterials={setAvailableMaterials} prompt={followUpPromptFor(prediction)} answer={followUpAnswer} setAnswer={setFollowUpAnswer} error={analysisError} busy={analysisBusy} onBack={() => navigate('result')} onContinue={async () => { if (await saveQuestionnaire()) navigate('safety'); }} />}
         {screen === 'safety' && <LiveSafetyScreen prediction={prediction} error={analysisError} onBack={() => navigate('questions')} onContinue={() => {if(prediction)openRecommendations(prediction);}} onRetry={startAnotherScan} />}
         {screen === 'recommendations' && prediction && <SimplePage title="Item screening" onBack={()=>navigate('assessment')}><ScreeningOutcome prediction={prediction} onProceed={openRecommendations}/></SimplePage>}
+        </ScreenTransition>
         {successDialog}
         </ProjectFlowContext.Provider>
+        </MotionProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -411,6 +431,9 @@ function AuthDecoratedPage({ children }: { children: React.ReactNode }) {
 
 function AuthScreen({ mode, email, password, confirmPassword, displayName, barangay, setEmail, setPassword, setConfirmPassword, setDisplayName, setBarangay, onSubmit, onSwitch, onForgot, onBack, error, busy }: { mode: 'login' | 'register'; email: string; password: string; confirmPassword: string; displayName: string; barangay: string; setEmail: (value: string) => void; setPassword: (value: string) => void; setConfirmPassword: (value: string) => void; setDisplayName: (value: string) => void; setBarangay: (value: string) => void; onSubmit: () => void; onSwitch: () => void; onForgot: () => void; onBack: () => void; error: string; busy: boolean }) {
   const isLogin = mode === 'login';
+  const [barangayPickerOpen, setBarangayPickerOpen] = useState(false);
+  const [editedNickname, setEditedNickname] = useState(false);
+  const nicknameTaken = !isLogin && error === 'Nickname already taken.';
   const isAdminShortcut = isLogin && email.trim().toLowerCase() === 'admin';
   return <AuthDecoratedPage>
     {!isLogin ? <Pressable onPress={onBack} style={styles.backButton}><Text style={styles.backText}>‹</Text></Pressable> : null}
@@ -431,14 +454,20 @@ function AuthScreen({ mode, email, password, confirmPassword, displayName, baran
         <PasswordField label="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" newPassword style={styles.input} />
       </>}
       {!isLogin ? <>
-        <Text style={styles.inputLabel}>Your name (optional)</Text>
-        <TextInput value={displayName} onChangeText={setDisplayName} placeholder="How should we greet you?" placeholderTextColor="#9aa9a0" style={styles.input} maxLength={120} />
+        <Text style={styles.inputLabel}>Nickname (optional)</Text>
+        <TextInput accessibilityLabel="Nickname (optional)" value={displayName} onChangeText={value => { setDisplayName(value); setEditedNickname(true); }} editable={!busy} placeholder="How should we greet you?" placeholderTextColor="#9aa9a0" style={styles.input} maxLength={120} />
+        {nicknameTaken && !editedNickname && <Text accessibilityRole="alert" style={styles.authError}>{error}</Text>}
         <Text style={styles.inputLabel}>Barangay (optional)</Text>
-        <TextInput value={barangay} onChangeText={setBarangay} placeholder="Barangay name only" placeholderTextColor="#9aa9a0" style={styles.input} maxLength={120} autoCapitalize="words" />
-        <Text style={styles.formHint}>A verified barangay list is not available yet. Please do not enter a street address.</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={barangay ? `Barangay: ${barangay}` : 'Select barangay'} disabled={busy}
+          onPress={() => { Keyboard.dismiss(); setBarangayPickerOpen(true); }} style={[styles.input, styles.barangaySelect]}>
+          <Text style={{color: barangay ? COLORS.text : COLORS.muted}}>{barangay || 'Select your barangay'}</Text>
+          <ChevronDown size={19} color={COLORS.muted} />
+        </Pressable>
+        {barangay ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => setBarangay('')} style={styles.forgotButton}><Text style={styles.forgotText}>Clear barangay</Text></Pressable> : null}
+        <BarangayPickerModal visible={barangayPickerOpen} selected={barangay} onClose={() => setBarangayPickerOpen(false)} onSelect={value => { setBarangay(value); setBarangayPickerOpen(false); }} />
       </> : null}
-      {error ? <Text style={styles.authError}>{error}</Text> : null}
-      <PrimaryButton label={busy ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'} onPress={onSubmit} disabled={busy || !email.trim() || (!isAdminShortcut && !password) || (!isLogin && !confirmPassword)} />
+      {error && !nicknameTaken ? <Text style={styles.authError}>{error}</Text> : null}
+      <PrimaryButton label={busy ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'} onPress={() => { setEditedNickname(false); onSubmit(); }} disabled={busy || !email.trim() || (!isAdminShortcut && !password) || (!isLogin && !confirmPassword)} />
       <View style={styles.orRow}><View style={styles.divider} /><Text style={styles.orText}>or</Text><View style={styles.divider} /></View>
       <SecondaryButton label="Google sign-in (setup required)" onPress={() => Alert.alert('Google sign-in', 'Google authentication is not configured yet. Use email and password for now.')} />
     </View>
@@ -629,9 +658,8 @@ function MaterialDetailScreen({ label, navigate, onBack }: { label: string; navi
       <View style={styles.guideHero}><View style={[styles.guideIcon, { backgroundColor: category?.color || '#e6f4df' }]}><CategoryGlyph kind={category?.glyph} size={48} /></View><View style={styles.guideHeroCopy}><Text style={styles.guideTitle}>{guide.title}</Text><Text style={styles.guideDescription}>{guide.description}</Text></View></View>
       <View style={styles.guideStatus}><Text style={styles.guideStatusTitle}>Before you act</Text><Text style={styles.guideStatusText}>{neutralPublicText(guide.model_status)}</Text></View>
       <MaterialConditionGuide guide={guide}/>
-      <Text style={[styles.sectionTitle, styles.guideSectionTitle]}>Reuse &amp; upcycling ideas</Text>
-      {guide.upcycling.map((recommendation) => <View key={recommendation.id} style={styles.recommendationCard}><View style={styles.projectIcon}><Text style={styles.projectIconText}>Idea</Text></View><View style={styles.projectCopy}><Text style={styles.projectTitle}>{recommendation.title}</Text><Text style={styles.projectDescription}>{recommendation.summary}</Text><Text style={styles.projectMaterials}>{recommendation.materials.join(' • ')}</Text></View></View>)}
-      <MaterialIdeaReferences ideas={guide.idea_references || []} material={guide.title} label={guide.label}/>
+      <MaterialIdeaReferences heading="Reuse & upcycling ideas" showThumbnails
+        ideas={(guide.home_tutorials || []).filter(isPhotoLibraryIdea)} material={guide.title} label={guide.label}/>
       <PrimaryButton label="Scan this material" onPress={() => navigate('camera')} />
     </> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>{loading ? 'Loading material guide...' : 'Material guide unavailable'}</Text><Text style={styles.emptyText}>{error || 'The guide includes visual examples, condition requirements, preparation, and project ideas.'}</Text>{!loading ? <SecondaryButton label="Try again" onPress={loadGuide} /> : null}</View>}
   </SimplePage>;
@@ -918,12 +946,14 @@ function HistoryScreen({ navigate, onOpenScan }: { navigate: (next: Screen) => v
     {loading?<Text style={styles.historyMeta}>Loading saved scans...</Text>:null}
     {!loading && records.length === 0 && !error ? <View style={styles.emptyState}><Text style={styles.emptyIcon}>Scan</Text><Text style={styles.emptyTitle}>No saved scans yet</Text><Text style={styles.emptyText}>Analyze an object to see your private history here.</Text><PrimaryButton label="Scan an object" onPress={() => navigate('camera')} /></View> : records.map(record => {
       const photo=record.original_image_url || record.image_url;
+      const flagLabel=record.history_flag ? scanHistoryFlagLabels[record.history_flag] : undefined;
       return <View style={styles.historyRow} key={record.id}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Open saved scan ${record.id}`} accessibilityHint="View this scan's original photo and saved results" style={styles.historyOpen} onPress={()=>onOpenScan(record.id)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open saved scan: ${record.title}${flagLabel ? `. ${flagLabel}` : ''}`} accessibilityHint="View this scan's original photo and saved results" style={styles.historyOpen} onPress={()=>onOpenScan(record.id)}>
           {photo && !missingPhotos[record.id]?<Image accessibilityLabel={`Photo preview for scan ${record.id}`} source={{uri:imageUrl(photo)}} resizeMode="contain" style={styles.historyThumbnail} onError={()=>setMissingPhotos(previous=>({...previous,[record.id]:true}))}/>:<View style={styles.historyPhotoFallback}><Text style={styles.historyMeta}>{record.input_method==='manual'?'No photo · manual assessment':'Photo unavailable · tap to view saved results'}</Text></View>}
           <View style={styles.historyScanCopy}>
             <Text style={styles.historyTitle}>{record.title}</Text>
-            <Text style={styles.historyMeta}>{new Date(record.created_at).toLocaleString()}{record.scene_id?` · ${record.item_count ?? 0} detected items`:` - ${record.input_method === 'manual' ? 'User-selected material, not AI verification' : `${Math.round(record.confidence * 100)}% model confidence`}`}</Text>
+            {flagLabel ? <View style={styles.historyFlag}><TriangleAlert size={15} color="#784717"/><Text style={styles.historyFlagText}>{flagLabel}</Text></View> : null}
+            <Text style={styles.historyMeta}>{new Date(record.created_at).toLocaleString()}{(record.item_count ?? 0)>1?` · ${record.item_count} detected items`:''}</Text>
           </View>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Delete saved scan ${record.id}`} style={styles.historyDelete} onPress={()=>removeRecord(record)} disabled={busy}><Text style={styles.deleteLink}>Delete</Text></Pressable>
@@ -931,6 +961,12 @@ function HistoryScreen({ navigate, onOpenScan }: { navigate: (next: Screen) => v
     })}
   </ScrollView><BottomNavigation active="home" navigate={navigate} /></View>;
 }
+
+const scanHistoryFlagLabels = {
+  special_handling: 'Needs special handling',
+  out_of_scope: 'Outside the 7 upcycling categories',
+  needs_review: 'Material needs review',
+};
 
 function SimplePage({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
   return <View style={styles.appPage}><ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}><View style={styles.innerHeader}><Pressable onPress={onBack}><Text style={styles.innerBack}>‹</Text></Pressable><Text style={styles.innerTitle}>{title}</Text><View style={styles.headerSpacer} /></View>{children}</ScrollView></View>;
@@ -954,6 +990,7 @@ function SecondaryButton({ label, onPress, disabled = false }: { label: string; 
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
+  screenContent: { flex: 1 },
   primaryButton: { minHeight: 52, borderRadius: 16, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 16 },
   primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   buttonDisabled: { opacity: 0.45 },
@@ -991,7 +1028,7 @@ const styles = StyleSheet.create({
   adminSecurityNote: { color: COLORS.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 18, paddingHorizontal: 12 },
   inputLabel: { color: COLORS.text, fontSize: 14, fontWeight: '800', marginTop: 16, marginBottom: 8 },
   input: { minHeight: 50, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13, paddingHorizontal: 14, color: COLORS.text, backgroundColor: '#fbfdfb' },
-  formHint: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 8 },
+  barangaySelect: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
   divider: { flex: 1, height: 1, backgroundColor: COLORS.border },
   orText: { color: COLORS.muted, fontSize: 13 },
@@ -1035,7 +1072,6 @@ const styles = StyleSheet.create({
   guideStatus: { backgroundColor: '#fff6d8', borderRadius: 15, padding: 13, marginTop: 14 },
   guideStatusTitle: { color: '#77621d', fontSize: 12, fontWeight: '900' },
   guideStatusText: { color: '#77621d', fontSize: 12, lineHeight: 17, marginTop: 4 },
-  guideSectionTitle: { marginTop: 20, marginBottom: 4 },
   supportedTag: { alignSelf: 'flex-start', color: COLORS.primary, backgroundColor: '#e0f1e3', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 9, fontSize: 10, fontWeight: '800', marginTop: 7 },
   verificationTag: { color: '#8a6912', backgroundColor: '#fff1c9' },
   cameraPage: { flex: 1, backgroundColor: '#08150f' },
@@ -1115,14 +1151,7 @@ const styles = StyleSheet.create({
   bannerCopy: { flex: 1 },
   bannerTitle: { color: '#fff', fontSize: 16, fontWeight: '900' },
   bannerSubtitle: { color: '#d7efdc', fontSize: 12, marginTop: 4 },
-  recommendationCard: { backgroundColor: COLORS.surface, borderRadius: 18, padding: 13, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, marginTop: 10 },
   recommendationSelected: { borderColor: COLORS.secondary, backgroundColor: '#f0f9f1' },
-  projectIcon: { width: 53, height: 53, borderRadius: 16, backgroundColor: '#e2f1e5', alignItems: 'center', justifyContent: 'center' },
-  projectIconText: { color: COLORS.primary, fontSize: 28 },
-  projectCopy: { flex: 1, marginHorizontal: 11 },
-  projectTitle: { color: COLORS.text, fontSize: 14, fontWeight: '900' },
-  projectDescription: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 4 },
-  projectMaterials: { color: COLORS.primary, fontSize: 10, marginTop: 6 },
   projectQuantity: { color: COLORS.muted, fontSize: 10, lineHeight: 14, marginTop: 4 },
   optionalPanel: { backgroundColor: '#f4f8f4', borderRadius: 16, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: COLORS.border },
   optionalLabel: { color: COLORS.text, fontSize: 13, fontWeight: '800' },
@@ -1144,6 +1173,8 @@ const styles = StyleSheet.create({
   historyThumbnail:{width:'88%',height:150,alignSelf:'center',borderRadius:12,backgroundColor:'#f0f4ed',marginVertical:12},
   historyPhotoFallback:{minHeight:80,borderRadius:12,backgroundColor:'#e5eee8',padding:16,justifyContent:'center'},
   historyScanCopy:{marginTop:12},
+  historyFlag:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,marginTop:6,paddingHorizontal:8,paddingVertical:4,borderRadius:8,backgroundColor:'#fff2dd'},
+  historyFlagText:{flexShrink:1,color:'#784717',fontSize:12,fontWeight:'700'},
   historyDelete:{minHeight:44,justifyContent:'center',alignSelf:'flex-end',paddingHorizontal:8},
   historyCopy: { flex: 1, marginLeft: 12 },
   historyTitle: { color: COLORS.text, fontWeight: '900', fontSize: 14 },

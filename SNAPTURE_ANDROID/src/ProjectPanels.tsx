@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import Bookmark from 'lucide-react-native/icons/bookmark';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -10,7 +10,7 @@ import X from 'lucide-react-native/icons/x';
 
 import type { UserProject } from './api';
 import ProjectGuide from './ProjectGuide';
-import {PrivatePhoto} from './UpcyclingUI';
+import {Action,PrivatePhoto} from './UpcyclingUI';
 import ProjectIdeaPicker from './ProjectIdeaPicker';
 import { activeProjectsSorted, type SavedEntry } from './projectData';
 
@@ -29,6 +29,7 @@ type Props = {
   onRestart: (projectId: number) => Promise<UserProject>;
   onShowProjects: () => void;
   onProjectChange?: (project:UserProject,replacedId:number)=>void;
+  onRemove?: (id:number)=>Promise<void>;
 };
 
 const GREEN = '#176b45';
@@ -56,7 +57,7 @@ function BlankState({ title, body }: { title: string; body: string }) {
   return <View style={styles.empty}><FolderOpen size={28} color={GREEN} /><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.muted}>{body}</Text></View>;
 }
 
-export default function ProjectPanels({ section, initialFilter = 'all', projects, projectsLoading, projectsError, saved, savedLoading, savedError, onClose, onStart, onStep, onRestart, onShowProjects, onProjectChange }: Props) {
+export default function ProjectPanels({ section, initialFilter = 'all', projects, projectsLoading, projectsError, saved, savedLoading, savedError, onClose, onStart, onStep, onRestart, onShowProjects, onProjectChange, onRemove }: Props) {
   const [detail, setDetail] = useState<SavedEntry | null>(null);
   const [guideId, setGuideId] = useState<number | null>(null);
   const [changingProject,setChangingProject]=useState<UserProject|null>(null);
@@ -67,6 +68,26 @@ export default function ProjectPanels({ section, initialFilter = 'all', projects
   const [materialFilter, setMaterialFilter] = useState('All');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const removalLock=useRef(false);
+  const [removing,setRemoving]=useState(false);
+  const confirmRemoval=(item:UserProject)=>{
+    const completed=item.status==='completed';
+    const label=completed?'Delete project':'Abandon project';
+    Alert.alert(label+'?', completed
+      ?`Delete “${item.title}” and its saved photos? Its Community Feed post will also be removed if shared.`
+      :`Remove “${item.title}” and its saved progress photos? You can start the idea again later.`,[
+      {text:'Cancel',style:'cancel'},
+      {text:label,style:'destructive',onPress:async()=>{
+        if(removalLock.current || !onRemove)return;
+        removalLock.current=true;
+        setRemoving(true);
+        setActionError('');
+        try{await onRemove(item.id);setGuideId(null);}
+        catch(error){setActionError(error instanceof Error?error.message:'Could not remove the project.');}
+        finally{removalLock.current=false;setRemoving(false);}
+      }},
+    ]);
+  };
   useEffect(() => { setDetail(null); setGuideId(null); setChangingProject(null); setFilter(initialFilter); setSearch(''); setMaterialFilter('All'); setActionError(''); }, [section, initialFilter]);
 
   const active = useMemo(() => activeProjectsSorted(projects), [projects]);
@@ -112,7 +133,7 @@ export default function ProjectPanels({ section, initialFilter = 'all', projects
           <Pressable onPress={()=>{if(!ideaBusy.current)onClose();}} disabled={ideaSaving} accessibilityLabel="Close" hitSlop={10}><X size={22} color={TEXT} /></Pressable>
         </View>
 
-        {changingProject?<ScrollView testID="project-panel-ideas-scroll" style={styles.flowViewport} contentContainerStyle={[styles.body,styles.flowContent]} showsVerticalScrollIndicator><ProjectIdeaPicker project={changingProject} onCancel={back} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChanged={updated=>{onProjectChange?.(updated,changingProject.id);setChangingProject(null);setGuideId(updated.id);}}/></ScrollView>:project ? <ProjectGuide directCompletion key={project.id} project={project} onPhotoChange={updated=>onProjectChange?.(updated,updated.id)} onStep={onStep} onRestart={onRestart} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChangeIdea={onProjectChange?value=>{setChangingProject(value);setGuideId(null);}:undefined} onDone={() => { setGuideId(null); setDetail(null); setFilter(project.status==='completed'?'completed':'active'); if (section !== 'projects' && project.status==='completed') onShowProjects(); }} /> : detail ? <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {changingProject?<ScrollView testID="project-panel-ideas-scroll" style={styles.flowViewport} contentContainerStyle={[styles.body,styles.flowContent]} showsVerticalScrollIndicator><ProjectIdeaPicker project={changingProject} onCancel={back} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChanged={updated=>{onProjectChange?.(updated,changingProject.id);setChangingProject(null);setGuideId(updated.id);}}/></ScrollView>:project ? <ProjectGuide directCompletion key={project.id} project={project} renderFooter={onRemove?(guideBusy)=><View>{actionError?<Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>:null}<Action title={project.status==='completed'?'Delete project':'Abandon project'} variant="danger" disabled={guideBusy || removing} onPress={()=>confirmRemoval(project)}/></View>:undefined} onPhotoChange={updated=>onProjectChange?.(updated,updated.id)} onStep={onStep} onRestart={onRestart} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChangeIdea={onProjectChange?value=>{setChangingProject(value);setGuideId(null);}:undefined} onDone={() => { setGuideId(null); setDetail(null); setFilter(project.status==='completed'?'completed':'active'); if (section !== 'projects' && project.status==='completed') onShowProjects(); }} /> : detail ? <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.detailArtwork}><Lightbulb size={45} color={GREEN} /></View>
           <Text style={styles.detailTitle}>{detail.idea?.title || 'Saved recommendation'}</Text>
           <Text style={styles.smallGreen}>From {detail.record.title}</Text>
@@ -125,6 +146,7 @@ export default function ProjectPanels({ section, initialFilter = 'all', projects
           <Text style={styles.muted}>Track projects you have started.</Text>
           <View style={styles.filters}>{(['all', 'active', 'completed'] as const).map((value) => <Pressable key={value} style={[styles.filterChip, filter === value && styles.filterSelected]} onPress={() => setFilter(value)}><Text style={[styles.filterText, filter === value && styles.filterTextSelected]}>{value === 'active' ? 'In progress' : value === 'all' ? 'All' : 'Completed'}</Text></Pressable>)}</View>
           {projectsError ? <Text style={styles.error}>{projectsError}</Text> : null}
+          {actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
           {shown.length ? shown.map((item) => <ProjectCard key={item.id} project={item} onPress={() => openGuide(item)} />) : <BlankState title={projectsLoading ? 'Loading projects…' : filter === 'completed' ? 'No completed projects yet' : 'No active projects yet'} body={projectsError ? 'Reconnect to load your projects.' : 'Start an upcycling project after scanning or from your collection. Resume its procedure and saved photos here.'} />}
         </ScrollView> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Text style={styles.muted}>Recommendations you selected after scanning. A separate favorite toggle is not available yet.</Text>

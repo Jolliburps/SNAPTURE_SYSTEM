@@ -78,6 +78,315 @@
       "source": "https://www.instructables.com/Self-Watering-Planter-From-a-Plastic-Bottle/",
       "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
       "conditions": []
+    },
+    {
+      "id": "tutorial:PET-001:home-2026-11-18-v1",
+      "title": "Character planter",
+      "summary": "Inspired by cat-shaped planters, Megan Kapple developed a simpler bottle version that children could help decorate.",
+      "materials": [
+        "Clean PET bottle, paint, brush, eyes, glue, soil and small plant; suitable cutting tool."
+      ],
+      "steps": [
+        "Keep the bottom section of the bottle; cut carefully.",
+        "Paint the exterior and dry.",
+        "Glue on eyes or other decorations.",
+        "Add soil and a suitable small plant.",
+        "Display the completed planter."
+      ],
+      "safety_note": "Confirm PET/#1 and known previous contents. Review drainage and sharp edges before app use; cutting requires capable adult help.",
+      "photos": {
+        "source_url": "https://onelittleproject.com/plastic-bottle-planters/",
+        "credit": "Megan Kapple / One Little Project",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "01_PET_Bottles/PET-001_Character_Planter",
+        "version": "home-2026-11-18-v1",
+        "source_id": "PET-001",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-001/finished_product-008e1ad11d46.jpg",
+          "sha256": "008e1ad11d4626bae91369289d2204bf1c8afc63c740d0f9632bd589613a6afa",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://onelittleproject.com/wp-content/uploads/2017/04/diy-water-bottle-craft-500x333.jpg"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-001/step_01-f04b083af08a.jpg",
+            "sha256": "f04b083af08a4e70ba2d90ced686e6792004e8d2ee04bd8ee39c2729e3cca7e9",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://onelittleproject.com/wp-content/uploads/2017/04/plastic-bottle-craft-500x333.jpg",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-001/step_02-0fe408b9ca68.jpg",
+            "sha256": "0fe408b9ca68b9191b385764e518a1aa2cf27116fd08b3db6b66cc4c5cf831eb",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://onelittleproject.com/wp-content/uploads/2017/04/pop-bottle-planters-500x333.jpg",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-001/step_03-a58482e472e1.jpg",
+            "sha256": "a58482e472e1a5e7f4d0751e2d133f2004d1eb208551b895e7e9124940bed0bb",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://onelittleproject.com/wp-content/uploads/2017/04/water-bottle-crafts-500x333.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-001/step_04-f524bb5c11d9.jpg",
+            "sha256": "f524bb5c11d9a2443b446d18d0ca8f3683a297139c58049af1993dd2e2eaad5b",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://onelittleproject.com/wp-content/uploads/2017/04/cactus-craft-500x333.jpg",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-001/step_05-008e1ad11d46.jpg",
+            "sha256": "008e1ad11d4626bae91369289d2204bf1c8afc63c740d0f9632bd589613a6afa",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://onelittleproject.com/wp-content/uploads/2017/04/diy-water-bottle-craft-500x333.jpg",
+            "step_index": 4,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://onelittleproject.com/plastic-bottle-planters/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:PET-002:home-2026-11-18-v1",
+      "title": "Zipper change holder",
+      "summary": "A library craft activity turns two bottle bottoms into a useful zipped container instead of discarding them.",
+      "materials": [
+        "Two matching clean PET bottles, zipper, scissors, craft knife, glue gun and decorations."
+      ],
+      "steps": [
+        "Gather matching bottles, zipper and joining supplies.",
+        "Cut the bottom section from each bottle.",
+        "Trim the rims straight and smooth.",
+        "Check that both rims meet evenly.",
+        "Position the zipper around the cut rim.",
+        "Glue its fabric edges inside both bottle sections.",
+        "Let the bond set; decorate and test opening."
+      ],
+      "safety_note": "Confirm PET/#1 and known contents. Adult cutting and hot-glue handling. This summary follows the glue route; source steps 5–7 describe an alternative stitched route.",
+      "photos": {
+        "source_url": "https://www.instructables.com/Upcycle-it-Plastic-Bottle-Zipper-Change-Holder/",
+        "credit": "MCLD- Guadalupe Branch Library / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "01_PET_Bottles/PET-002_Zipper_Change_Holder",
+        "version": "home-2026-11-18-v1",
+        "source_id": "PET-002",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/finished_product-1cd3bb5010b1.jpg",
+          "sha256": "1cd3bb5010b1c1d74de9f38aa1bf5545e2fbfa6e7b15df867b8069e48fb04613",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/FHU/KKXO/HUAAX4FK/FHUKKXOHUAAX4FK.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_01-4a5ae04cd8e7.jpg",
+            "sha256": "4a5ae04cd8e7a297f02287b5f1d0cf2a89ffbab590a3d1c3d581b20341a59a26",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FCV/BM70/HUAAX4GI/FCVBM70HUAAX4GI.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_02-415f5d695622.jpg",
+            "sha256": "415f5d6956220a2f50dffc188a92b36f36d7f247c1fc16a5de9095ac75ab985f",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FCR/QSG0/HUAAX4EI/FCRQSG0HUAAX4EI.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_03-991976ed3ea5.jpg",
+            "sha256": "991976ed3ea5ffe50f21df72bc5ebbd75a410ba54e321d044a1e847c816d5a91",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FPZ/1L6T/HUAAX6ZS/FPZ1L6THUAAX6ZS.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_04-d0a908e3ff05.jpg",
+            "sha256": "d0a908e3ff05b50606f1e4cb8e643e00532c6a50ed5371c05778d8910ab03dc4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/F3G/HYVI/HUAAX773/F3GHYVIHUAAX773.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_05-f180d3e2666a.jpg",
+            "sha256": "f180d3e2666a76ba1b7abe9b0ff5154a1fe322eba5a0662643fb613e32f1415a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FOT/J89P/HUAAX86O/FOTJ89PHUAAX86O.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_06-8b98442f762a.jpg",
+            "sha256": "8b98442f762a4d6476f78700d6bb5f67fbfe6d6bd7db347e8a1c970dd9408264",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FH2/Q9M2/HUB6LFD7/FH2Q9M2HUB6LFD7.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-002/step_07-96520e9b824b.jpg",
+            "sha256": "96520e9b824b1dfd4a02b3b1c6abe1d0aaa1bc6aecfc35c7f7552d8518cda498",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://content.instructables.com/F9L/DBQ3/HUBWU17F/F9LDBQ3HUBWU17F.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 6,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/Upcycle-it-Plastic-Bottle-Zipper-Change-Holder/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:PET-004:home-2026-11-18-v1",
+      "title": "Bottle piggy bank",
+      "summary": "Compassion Explorer presents a bottle craft that combines reuse with saving pocket money.",
+      "materials": [
+        "Clean PET bottle, paper or paint, glue, ribbon, four caps and cutting tools."
+      ],
+      "steps": [
+        "An adult cuts a coin-sized slot.",
+        "Paint the bottle or wrap it with colorful paper.",
+        "Add a paper snout and ears.",
+        "Attach a curled tail and add eyes.",
+        "Glue four caps underneath as feet; start saving."
+      ],
+      "safety_note": "Verify PET/#1. Adult cutting required; cover sharp cut edges and secure small parts.",
+      "photos": {
+        "source_url": "https://explorer.compassion.com/the-bank-of-oink/",
+        "credit": "Compassion Explorer / Ben Lew",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "01_PET_Bottles/PET-004_Bottle_Piggy_Bank",
+        "version": "home-2026-11-18-v1",
+        "source_id": "PET-004",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-004/finished_product-113e6a3ea208.png",
+          "sha256": "113e6a3ea208a39846482a15e3532c3fc5c49532831891186b5a0464bd831274",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.png",
+          "original_image_url": "https://explorer.compassion.com/wp-content/uploads/2018/02/BankofOink-4.png"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-004/step_01-ed9b814998ed.png",
+            "sha256": "ed9b814998edd5c3a83b367eca985439c5d17054f76e4b30ab0d38db2cf7936a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.png",
+            "original_image_url": "https://explorer.compassion.com/wp-content/uploads/2018/02/BankofOink-1.png",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-004/step_02-a3ab6ca88df0.png",
+            "sha256": "a3ab6ca88df0b65be3111635179cfea7dc74ab821c5ed7a8adc78733787422de",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.png",
+            "original_image_url": "https://explorer.compassion.com/wp-content/uploads/2018/02/BankofOink-2.png",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-004/step_03-b183cb8bbed8.jpg",
+            "sha256": "b183cb8bbed8e7fa307c651c190f8cbec269fee449112d29c5451db02dd58a8a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://explorer.compassion.com/wp-content/uploads/2018/02/BankofOink-3.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-004/step_04-967103c7f5b6.png",
+            "sha256": "967103c7f5b6689e3ef0ccec5f9edc17bf7095959ea6794b66be8340a56314b2",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.png",
+            "original_image_url": "https://explorer.compassion.com/wp-content/uploads/2018/02/BankofOink-3_2.png",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-004/step_05-113e6a3ea208.png",
+            "sha256": "113e6a3ea208a39846482a15e3532c3fc5c49532831891186b5a0464bd831274",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.png",
+            "original_image_url": "https://explorer.compassion.com/wp-content/uploads/2018/02/BankofOink-4.png",
+            "step_index": 4,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://explorer.compassion.com/the-bank-of-oink/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
     }
   ],
   "hdpe_containers": [
@@ -171,6 +480,351 @@
       "can_start": false,
       "source": "https://playvolutionhq.com/diy-milk-jug-sensory-play-scoops/",
       "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:HDPE-001:home-2026-11-18-v1",
+      "title": "Milk-jug watering can",
+      "summary": "A parent turned a milk jug into a watering can so the children could craft and then water plants together.",
+      "materials": [
+        "Clean milk jug, drill, decorative tape and scissors."
+      ],
+      "steps": [
+        "Wash and dry the jug; prepare tape decorations.",
+        "An adult makes pouring holes near the top.",
+        "Attach the tape decorations.",
+        "Add water and test the watering can."
+      ],
+      "safety_note": "Verify HDPE/#2; the source does not establish resin type. Use a container with acceptable known contents. Adult drilling required.",
+      "photos": {
+        "source_url": "https://www.kiwico.com/diy/art-creativity/fun-functional-projects/milk-jug-watering-can",
+        "credit": "KiwiCo DIY",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "02_HDPE_Containers/HDPE-001_Milk_Jug_Watering_Can",
+        "version": "home-2026-11-18-v1",
+        "source_id": "HDPE-001",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-001/finished_product-0d03df09ae6b.jpg",
+          "sha256": "0d03df09ae6b0c0522b640c126d216e02cdfacc18e3ed1b57e0d688938356314",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://csicdn.kiwico.com/v3/assets/blt5d966d0d1776691c/blt0d33ed8ed866cc5a/5ff6e57d767c49486f558286/a73048e293814.jpg"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-001/step_01-8e74615266e3.jpg",
+            "sha256": "8e74615266e3a5252500fd9b338c940038eddda6fabb1ef1ab2c86521325c5c5",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://csicdn.kiwico.com/v3/assets/blt5d966d0d1776691c/blt187228bcb8983834/5ff6e57c5c936417516b74a5/a5eb01fac1eb4.jpg",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-001/step_02-6115f089e8b0.jpg",
+            "sha256": "6115f089e8b0e1d63486e339b17baf390979f97a372e410407428e3769737d65",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://csicdn.kiwico.com/v3/assets/blt5d966d0d1776691c/blt9bc745d6700b7f4c/5ff6e581b3b4540ee30e2374/ae63add860aa2.jpg",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-001/step_03-e28d6f994c96.jpg",
+            "sha256": "e28d6f994c9664a04d83b2da21ac6e04c5109aa6f262bb5880f8eb1159ac7b8d",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://csicdn.kiwico.com/v3/assets/blt5d966d0d1776691c/blt26f4d74a1889504e/5ff6e57d5f35da23c11ca5d5/a85edf98b7cb1.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-001/step_04-0d03df09ae6b.jpg",
+            "sha256": "0d03df09ae6b0c0522b640c126d216e02cdfacc18e3ed1b57e0d688938356314",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://csicdn.kiwico.com/v3/assets/blt5d966d0d1776691c/blt0d33ed8ed866cc5a/5ff6e57d767c49486f558286/a73048e293814.jpg",
+            "step_index": 3,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.kiwico.com/diy/art-creativity/fun-functional-projects/milk-jug-watering-can",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:HDPE-002:home-2026-11-18-v1",
+      "title": "Recycled plastic wallet",
+      "summary": "While working on another design, the creator developed a translucent wallet from used milk bottles.",
+      "materials": [
+        "HDPE milk bottles, fishing line, ruler, scissors, pin and optional PET pocket material."
+      ],
+      "steps": [
+        "Wash and identify the bottles.",
+        "Mark and cut the wallet panels using the source pattern.",
+        "Align and stitch the panels with fishing line.",
+        "Test the pockets and closure with cards and cash."
+      ],
+      "safety_note": "Verify HDPE/#2. Source also uses PET for an optional card pocket: record it as an additional material. Cutting, piercing and edge finishing need review.",
+      "photos": {
+        "source_url": "https://www.instructables.com/DIY100-Recycled-Wallet/",
+        "credit": "TheBlueChild / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "02_HDPE_Containers/HDPE-002_Recycled_Plastic_Wallet",
+        "version": "home-2026-11-18-v1",
+        "source_id": "HDPE-002",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-002/finished_product-524bc4ee4f40.jpg",
+          "sha256": "524bc4ee4f40dfa012968c4fa5f1e339315c7a86478a47a380e13b003779bcb4",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/FUC/5ILJ/FWYHRTUG/FUC5ILJFWYHRTUG.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-002/step_01-de3df7864f95.jpg",
+            "sha256": "de3df7864f95bbe2750af9f23979f87154b5be7ed47c43554e1e181dee32f93e",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/F8F/5MEM/FWYHRTRZ/F8F5MEMFWYHRTRZ.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-002/step_02-0c1b930e1470.jpg",
+            "sha256": "0c1b930e1470f4e93e9b9ec0ec8ab10f4290388ed4858fb15c84a7058d5cf24d",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/F0S/LHXP/FWYHRTN3/F0SLHXPFWYHRTN3.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-002/step_03-94516dbdb991.jpg",
+            "sha256": "94516dbdb9912e3b1cd7914f410150b3a65310c9d184f7e0a0948eb988aa1303",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FWC/6VJO/FWYHRTV7/FWC6VJOFWYHRTV7.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-002/step_04-02794f5ec702.jpg",
+            "sha256": "02794f5ec702f312f6b8cab3328ff0febcc10fd87d99416603c1753f0ab3770c",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FIB/NBPW/FWYHRTRQ/FIBNBPWFWYHRTRQ.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/DIY100-Recycled-Wallet/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:HDPE-003:home-2026-11-18-v1",
+      "title": "Milk-jug gift box",
+      "summary": "The creator often reused recycling-bin materials for gift packaging and adapted a milk jug into a reusable box.",
+      "materials": [
+        "Clean HDPE jug, markers, scissors, hook-and-loop dots, tissue and ribbon; optional paint."
+      ],
+      "steps": [
+        "Gather the clean jug and packaging supplies.",
+        "Mark three low curved sides.",
+        "Leave one taller curved side for the lid.",
+        "Cut the marked outline and dry the interior.",
+        "Fold the short sides inward, then the taller lid.",
+        "Place a hook-and-loop dot inside the lid.",
+        "Close the lid to locate its matching fastener.",
+        "Clean off the guide marks.",
+        "Place a tissue-wrapped gift inside.",
+        "Tie ribbon around the closed box.",
+        "Optionally paint the exterior.",
+        "After drying, add the ribbon and present the box."
+      ],
+      "safety_note": "Verify HDPE/#2 and known contents. Adult cutting required. Optional paint must suit plastic and fully dry.",
+      "photos": {
+        "source_url": "https://www.instructables.com/How-to-Use-a-Milk-Jug-to-Wrap-a-Present/",
+        "credit": "craftknowitall / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "02_HDPE_Containers/HDPE-003_Milk_Jug_Gift_Box",
+        "version": "home-2026-11-18-v1",
+        "source_id": "HDPE-003",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/finished_product-2ee106f7318d.jpg",
+          "sha256": "2ee106f7318d914e388995d96a137f94fcf38e1d485728e0bded06a472116a4e",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/FAT/JDF0/GWF6148Y/FATJDF0GWF6148Y.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_01-fa572eadcf6d.jpg",
+            "sha256": "fa572eadcf6df1e5e7faa1ecbf91e33a8a307b972788eb8fdbbbb60c0c043786",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FUH/0B9C/GWF6148J/FUH0B9CGWF6148J.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_02-f56cb0f75c88.jpg",
+            "sha256": "f56cb0f75c88266ffd772c6f218e64e573686f51726571db11bb5bd6b93375e0",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FCA/DL0A/GWF6148M/FCADL0AGWF6148M.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_03-90607c9ca47d.jpg",
+            "sha256": "90607c9ca47d0b52c3acfa0e5af8ea5c34bd8bfb16b8746056eb208fe4e5f3e1",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FHU/5C40/GWF6148L/FHU5C40GWF6148L.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_04-39fdc6a0125a.jpg",
+            "sha256": "39fdc6a0125a4445e06672611e74380632f3a8be44a977b3c43cde9a171cd3d8",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FEG/FJP3/GWF6148N/FEGFJP3GWF6148N.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_05-558f6588a036.jpg",
+            "sha256": "558f6588a0363a07fcf9b505292cf30fe89318f8e727d8b2c7fb2f27b569ecf0",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FSH/DF26/GWF6148O/FSHDF26GWF6148O.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_06-64544ccc8810.jpg",
+            "sha256": "64544ccc8810ebf3ea5cc0ba896334d04e297afd2def5df67b797ba8725d1860",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FJL/Q22Z/GWF6148P/FJLQ22ZGWF6148P.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_07-c28780ded1a4.jpg",
+            "sha256": "c28780ded1a452601ce2d43952e94f51d01f00cc4bba24797fdd951a117afc3e",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://content.instructables.com/FLW/LE2P/GWF6148R/FLWLE2PGWF6148R.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 6,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_08-d24bfef6becb.jpg",
+            "sha256": "d24bfef6becb458921213373c66e6fdc2b355501a3c6885a49ee0a01dc05f317",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_08.jpg",
+            "original_image_url": "https://content.instructables.com/FH6/HO2C/GWF6148V/FH6HO2CGWF6148V.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 7,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_09-9919b4ec12cd.jpg",
+            "sha256": "9919b4ec12cd5ec55d655a393c5697d10a02fd6e45f52d0f0d082bafdf09f88f",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_09.jpg",
+            "original_image_url": "https://content.instructables.com/FEP/08MZ/GWF6148T/FEP08MZGWF6148T.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 8,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_10-be167d874e0a.jpg",
+            "sha256": "be167d874e0a9c566e6cb0eda631e866d894fd747622c183b97968afcd85a785",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_10.jpg",
+            "original_image_url": "https://content.instructables.com/FFV/POHH/GWF6148W/FFVPOHHGWF6148W.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 9,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_11-4fc0ec4201fb.jpg",
+            "sha256": "4fc0ec4201fb0cdcb3ea78eec16971393fa41f103461128f2af754804eea7d16",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 11,
+            "source_local_photo": "photos/step_11.jpg",
+            "original_image_url": "https://content.instructables.com/FTL/D4DA/GWF6148X/FTLD4DAGWF6148X.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 10,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/HDPE-003/step_12-2ee106f7318d.jpg",
+            "sha256": "2ee106f7318d914e388995d96a137f94fcf38e1d485728e0bded06a472116a4e",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 12,
+            "source_local_photo": "photos/step_12.jpg",
+            "original_image_url": "https://content.instructables.com/FAT/JDF0/GWF6148Y/FATJDF0GWF6148Y.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 11,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/How-to-Use-a-Milk-Jug-to-Wrap-a-Present/",
+      "review_note": "Source tutorial for reference.",
       "conditions": []
     }
   ],
@@ -289,6 +943,471 @@
       "can_start": false,
       "source": "https://www.instructables.com/Scrap-Paper-Note-Pad/",
       "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:PAPER-002:home-2026-11-18-v1",
+      "title": "Paper-bead bracelet",
+      "summary": "The maker reuses magazines, brochures and wrapping paper to make beads for wearable gifts.",
+      "materials": [
+        "Scrap paper, scissors, toothpicks, glue, cord, optional spacer beads and coating."
+      ],
+      "steps": [
+        "Gather paper, cord and bead-making tools.",
+        "Cut the paper into tapered strips.",
+        "Roll each strip around a toothpick and glue the end.",
+        "Optionally coat the beads and let them dry.",
+        "Arrange and thread the beads onto cord.",
+        "Secure the cord and check the finished bracelet."
+      ],
+      "safety_note": "Keep dry. Small beads and sharp tools require suitable supervision. Any optional coating needs ventilation and full curing.",
+      "photos": {
+        "source_url": "https://www.instructables.com/Make-a-RECYCLED-PAPER-BEAD-Bracelet/",
+        "credit": "AlwaysAllTheTimeCrafting / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "03_Paper/PAPER-002_Paper_Bead_Bracelet",
+        "version": "home-2026-11-18-v1",
+        "source_id": "PAPER-002",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/finished_product-c3cbfcf4c5d5.jpg",
+          "sha256": "c3cbfcf4c5d5b359754d30e4dffbf0f0fa03ef7feab1c47f33a6445763b7ed5f",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/FJT/GRRU/FWBNLKQ6/FJTGRRUFWBNLKQ6.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/step_01-50ee22d07e63.jpg",
+            "sha256": "50ee22d07e6338dcf23df0275ed93e37ac394fcfa203972a330bfbbf6eb6d9c4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/F5J/DPZF/FWBNLMEV/F5JDPZFFWBNLMEV.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/step_02-ded2dcddbd94.jpg",
+            "sha256": "ded2dcddbd942d35874d4d9f29b07d47c68e85fca2192652d471952bf78542ad",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FOE/4R81/FWBNLLAN/FOE4R81FWBNLLAN.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/step_03-efc23397aa91.jpg",
+            "sha256": "efc23397aa9186cf18e16dc8980cd3ad920efd6294e453245a1c00f118a97f63",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FTG/H56X/FWBNLLII/FTGH56XFWBNLLII.jpg?auto=webp&fit=bounds&frame=1&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/step_04-21e58ca311f8.jpg",
+            "sha256": "21e58ca311f87af826b902f01c0799cc93331155b160db8a051131da92802ef6",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FPM/N0XN/FWBNLLNN/FPMN0XNFWBNLLNN.jpg?auto=webp&fit=bounds&frame=1&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/step_05-df6a4edd21d0.jpg",
+            "sha256": "df6a4edd21d0834560c93c6be80cb05a89654bc20acf0f8b795dea16c3f85403",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/F4O/OTZB/FWBNLM0N/F4OOTZBFWBNLM0N.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-002/step_06-c8dacb1b6a14.jpg",
+            "sha256": "c8dacb1b6a143d7eec51c1f526f9dc22f63ae936c55a61859dfe54fcb25a63c4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/F39/OZ45/FWBNLM21/F39OZ45FWBNLM21.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/Make-a-RECYCLED-PAPER-BEAD-Bracelet/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:PAPER-001:home-2026-11-18-v1",
+      "title": "Woven storage basket",
+      "summary": "The creator first used A4 scraps, then preferred newspaper for flexibility and appearance. The basket provides small-item storage.",
+      "materials": [
+        "Scrap paper, scissors, ruler, pencil, glue and a clip."
+      ],
+      "steps": [
+        "Cut and fold eight paper strips.",
+        "Cross two strips at their marked centers.",
+        "Add three parallel strips, alternating crossings.",
+        "Weave the remaining strips into the base.",
+        "Mark a smaller tilted square; crease its edges.",
+        "Turn over and choose adjacent middle strips.",
+        "Raise the first corner while maintaining the weave.",
+        "Weave the remaining strips at that corner.",
+        "Clip it; repeat at the other corners.",
+        "Check and tighten the underside.",
+        "Continue weaving up the walls.",
+        "Stop with ends available for tucking.",
+        "Tuck loose ends into the rim.",
+        "Glue the tucked ends and dry."
+      ],
+      "safety_note": "Retain all 14 stages. Source folding dimensions need practical checking. Keep dry; suitable for lightweight storage.",
+      "photos": {
+        "source_url": "https://www.thecraftaholicwitch.com/recycled-paper-basket-weaving/",
+        "credit": "Muhaimina Faiz / The Craftaholic Witch",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "03_Paper/PAPER-001_Woven_Storage_Basket",
+        "version": "home-2026-11-18-v1",
+        "source_id": "PAPER-001",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/finished_product-85811bb0fadd.jpg",
+          "sha256": "85811bb0fadd7702a0d0539927c6dbdf05c161642c2623799c70353ef77ffbbd",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/20200614_143406.jpg"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_01-ab33ca3760ea.jpg",
+            "sha256": "ab33ca3760ea871811416d7df47a1f5b3a77acec017a660372e7bf11bbed67e7",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-1.jpg",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_02-f8ded5b43ec1.jpg",
+            "sha256": "f8ded5b43ec1d0f084bf6561c1c7471d6a7ef1b2d79dd1ab6b0d9e39d7f5f7e1",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-2.jpg",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_03-2c833616a622.jpg",
+            "sha256": "2c833616a6229a74c80ce13b2867ef845c77a780b42dda50c217505da0d165d4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-3.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_04-1c39de6a6956.jpg",
+            "sha256": "1c39de6a6956965261897d58f2039a5b89c0f08d0e591b20050f28910a375ffd",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-4.jpg",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_05-9023c3c32679.jpg",
+            "sha256": "9023c3c326798ee60bad0141472c7e65a8dab7a2aaee4827a6c3f1981633daf4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-5.jpg",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_06-5c618609d85b.jpg",
+            "sha256": "5c618609d85bfcfecdf966b0b163900859d77a8ebcb65a90b8ab063ed588b396",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-6.jpg",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_07-875b42d61ddb.jpg",
+            "sha256": "875b42d61ddb2686867a99eb89d89fe40a8040a6cd16d032b09b31d482f9e51a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-7.jpg",
+            "step_index": 6,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_08-cf596c6e003a.jpg",
+            "sha256": "cf596c6e003a7032ee039d3ed3c8d644fc351ec0bfc260f4782ee2fb7d192be6",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_08.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-8.jpg",
+            "step_index": 7,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_09-0499cc8c1b87.jpg",
+            "sha256": "0499cc8c1b87771fa621b5a2447d26c8baf206a0caa72e5d39d15fece6e8936e",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_09.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-9.jpg",
+            "step_index": 8,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_10-ac2311dbae74.jpg",
+            "sha256": "ac2311dbae749329f0c07071a2a13fe0a58b428ae9bcc82aa81dbcaad6b75e60",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_10.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-10.jpg",
+            "step_index": 9,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_11-50e745bb3408.jpg",
+            "sha256": "50e745bb340856a4382a986b03402f4e605c8478000aeb4e6b335ce5e62600c1",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 11,
+            "source_local_photo": "photos/step_11.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-11.jpg",
+            "step_index": 10,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_12-6ef89912aabd.jpg",
+            "sha256": "6ef89912aabd85273c8371f743b5354ad4faa302089d179bf897143d897edcd6",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 12,
+            "source_local_photo": "photos/step_12.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-12.jpg",
+            "step_index": 11,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_13-3ddbf8721a17.jpg",
+            "sha256": "3ddbf8721a173c66e0a07b1aea0f834bc4eb0271311e0f2586f4f53781592356",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 13,
+            "source_local_photo": "photos/step_13.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-13.jpg",
+            "step_index": 12,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-001/step_14-78902dd8826d.jpg",
+            "sha256": "78902dd8826d93b7ca105e067ee013e984bd8f76bf60d046679ef58a0736f611",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 14,
+            "source_local_photo": "photos/step_14.jpg",
+            "original_image_url": "https://www.thecraftaholicwitch.com/wp-content/uploads/2020/06/basket-weaving-step-14.jpg",
+            "step_index": 13,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.thecraftaholicwitch.com/recycled-paper-basket-weaving/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:PAPER-004:home-2026-11-18-v1",
+      "title": "Newspaper gift bag",
+      "summary": "The creator developed a large newspaper bag to encourage paper reuse; the same folds can make smaller bags.",
+      "materials": [
+        "Clean newspaper, paper glue, ruler and scissors."
+      ],
+      "steps": [
+        "Join newspaper sheets into a larger sheet.",
+        "Glue opposite sides into a paper tube.",
+        "Crease the side edges.",
+        "Push the creases inward into accordion folds.",
+        "Fold up the bottom edge.",
+        "Fold the bottom corners along the creases.",
+        "Overlap and glue the bottom flaps.",
+        "Fold paper strips into handles.",
+        "Glue the handles evenly near the opening.",
+        "Dry fully and test with lightweight contents."
+      ],
+      "safety_note": "Scale the source measurements consistently. Use lightweight dry contents; test the glued base and handles.",
+      "photos": {
+        "source_url": "https://www.instructables.com/Supersize-News-Paper-Bag/",
+        "credit": "hanwatesamyak404 / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "03_Paper/PAPER-004_Newspaper_Gift_Bag",
+        "version": "home-2026-11-18-v1",
+        "source_id": "PAPER-004",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/finished_product-8c38e6dd1515.png",
+          "sha256": "8c38e6dd151528a87c6989cebef14ad73b2b43db31828977673619dbec5c3225",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.png",
+          "original_image_url": "https://content.instructables.com/FJ2/IWAA/KCAIQ4QJ/FJ2IWAAKCAIQ4QJ.png?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_01-51e9e0359c2b.jpg",
+            "sha256": "51e9e0359c2b4f8222daf71c04294a5a322dfc72b38bdb1e5c56d032f9b66c81",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FOC/0R3W/KCAIP8LL/FOC0R3WKCAIP8LL.jpg?auto=webp&fit=bounds&frame=1&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_02-7baa97391d4a.jpg",
+            "sha256": "7baa97391d4aaba52854faf068f1dd77790303726dde844aedcc3f9ae2a054cb",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FOO/QUUR/KCAIP8YE/FOOQUURKCAIP8YE.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_03-0a74edf1e6f0.jpg",
+            "sha256": "0a74edf1e6f0aa0b58dab0a535d8f4e28c538aaa8f456efed2db3be5dfff3b02",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FW0/POS3/KCAIP993/FW0POS3KCAIP993.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_04-574d61be6702.jpg",
+            "sha256": "574d61be6702bf482ec966687e1c125ad7c6fb4ecc4de672541306fab29852cc",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FGK/ZDZP/KCAIP9OK/FGKZDZPKCAIP9OK.jpg?auto=webp&fit=bounds&frame=1&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_05-241530e757f4.jpg",
+            "sha256": "241530e757f49121dcc5d1728dd6f4f5b870396a0c9c265a8d37fafb4fa34d39",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/F9Z/PH9P/KCAIP9SI/F9ZPH9PKCAIP9SI.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_06-385fe54040f3.jpg",
+            "sha256": "385fe54040f3b7084941480938c6e98d80fa598a3ec63987c9c410ddd2501baf",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FUI/I9EC/KCAIP9ZL/FUII9ECKCAIP9ZL.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_07-3ff9ba084c11.jpg",
+            "sha256": "3ff9ba084c111830709e15ef7693a9643a6b01e81a53fa55b7d784454beaa7a3",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://content.instructables.com/F74/VZCD/KCAIPALF/F74VZCDKCAIPALF.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 6,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_08-67aaf3f3cb25.jpg",
+            "sha256": "67aaf3f3cb256e6592c0d3d932dc7ce605613e54fbef930a70b652da90ef9f53",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_08.jpg",
+            "original_image_url": "https://content.instructables.com/F6P/NILW/KCAIPAX6/F6PNILWKCAIPAX6.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 7,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_09-b24e9461f6ca.jpg",
+            "sha256": "b24e9461f6caf62e1fb6be0bac9c455775690f8862698075685b9254f1edf655",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_09.jpg",
+            "original_image_url": "https://content.instructables.com/FLG/9YS1/KCAIPB4M/FLG9YS1KCAIPB4M.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 8,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/PAPER-004/step_10-76bcbcd5a56d.jpg",
+            "sha256": "76bcbcd5a56d2e91de233a3777130e2f923382d2edd8a88ed39f883b4cbb8463",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_10.jpg",
+            "original_image_url": "https://content.instructables.com/FKM/YLDP/KCAIPBAO/FKMYLDPKCAIPBAO.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 9,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/Supersize-News-Paper-Bag/",
+      "review_note": "Source tutorial for reference.",
       "conditions": []
     }
   ],
@@ -422,6 +1541,435 @@
       "source": "https://upcyclemystuff.com/easy-diy-magazine-holders-made-from-cereal-boxes/",
       "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
       "conditions": []
+    },
+    {
+      "id": "tutorial:CARD-001:home-2026-11-18-v1",
+      "title": "Desk organizer",
+      "summary": "The library presents organizing stationery as a creative break, using two cereal boxes and leftover cardboard.",
+      "materials": [
+        "Two cereal boxes, ruler, marker, glue, scissors or craft knife; optional decorative paper."
+      ],
+      "steps": [
+        "Align the two boxes and glue them together.",
+        "Mark the diagonal sides.",
+        "Connect the marked cut lines.",
+        "Cut carefully along the lines.",
+        "Use offcuts to make internal dividers.",
+        "Decorate and organize your stationery."
+      ],
+      "safety_note": "Use dry, clean cardboard. Cutting tools need suitable supervision. Test divider fit before final gluing.",
+      "photos": {
+        "source_url": "https://www.richlandlibrary.com/blog/2021-05-05/brainbreaks-diy-desk-organizer",
+        "credit": "Brittany S. / Richland Library; inspired by Ventuno Art",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "04_Cardboard/CARD-001_Desk_Organizer",
+        "version": "home-2026-11-18-v1",
+        "source_id": "CARD-001",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/finished_product-7841cb8da861.jpg",
+          "sha256": "7841cb8da861d4a00437f9bfe4a1d3544093fdbd872c8d578ac9ade0cccd3f6f",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_medium/public/inline-images/IMG_0471.JPG?itok=u5Hw8msB"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/step_01-33c2dfb97945.jpg",
+            "sha256": "33c2dfb97945f08839da37c43dace85ed60c4807ede27e03efc24f2c6e8a2e1b",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_medium/public/inline-images/IMG_0452_1.jpg?itok=_2F6tikZ",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/step_02-463f13e58c74.jpg",
+            "sha256": "463f13e58c745a987286be0691deda099675115222bbe2aed3d7ab7bbec05cdd",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_small/public/inline-images/IMG_0454.jpg?itok=bPFFguiY",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/step_03-75744c808c21.jpg",
+            "sha256": "75744c808c21e77688e6b1180c5dd6cac0157294a7d29bbb7e7579495b302b95",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_small/public/inline-images/IMG_0456.JPG?itok=hSFsSiRA",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/step_04-31642d0c7851.jpg",
+            "sha256": "31642d0c78510be7e8001f347273dae6e611d81fac0cf33977b01e4cd8d5ff08",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_small/public/inline-images/IMG_0459.JPG?itok=sgRXECzD",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/step_05-8ca96be497d9.jpg",
+            "sha256": "8ca96be497d99605a15372a8e7d672558e78398b7cb862744b570825b3e3b7a1",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_medium/public/inline-images/IMG_0464_0.jpg?itok=H9PqPtGC",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-001/step_06-7841cb8da861.jpg",
+            "sha256": "7841cb8da861d4a00437f9bfe4a1d3544093fdbd872c8d578ac9ade0cccd3f6f",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source process photograph",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://www.richlandlibrary.com/sites/default/files/styles/cke_media_resize_medium/public/inline-images/IMG_0471.JPG?itok=u5Hw8msB",
+            "step_index": 5,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.richlandlibrary.com/blog/2021-05-05/brainbreaks-diy-desk-organizer",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:CARD-002:home-2026-11-18-v1",
+      "title": "Cardboard phone stand",
+      "summary": "The creator reused household cardboard to support a phone during calls and video viewing.",
+      "materials": [
+        "Dry cardboard, scissors, rubber bands, marker and ruler."
+      ],
+      "steps": [
+        "Cut, fold and band the base.",
+        "Cut and assemble the upright tower.",
+        "Band the tower onto the base.",
+        "Cut the backboard that supports the phone.",
+        "Fold and band the lower holding ledge.",
+        "Cut matching support notches in the tower.",
+        "Fit the holder and check stability."
+      ],
+      "safety_note": "Check the source dimensions against the device. Test stability with a dummy load before using a phone. Keep cardboard dry.",
+      "photos": {
+        "source_url": "https://www.instructables.com/NO-GLUE-Cardboard-Phone-Stand/",
+        "credit": "L Murray / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "04_Cardboard/CARD-002_Cardboard_Phone_Stand",
+        "version": "home-2026-11-18-v1",
+        "source_id": "CARD-002",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/finished_product-c03ab7a044af.jpg",
+          "sha256": "c03ab7a044afb750d04d21b038f7d326df8efcbee25918333b9a76accf9e8aa6",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/F19/NOCM/K9706ROE/F19NOCMK9706ROE.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_01-45090c8623d0.jpg",
+            "sha256": "45090c8623d0b32e31784fb140ebe9ca3dd26d3bb50eedf35aa85e520e310398",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FZX/RPXE/K92YBH9O/FZXRPXEK92YBH9O.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_02-64e366b21e22.jpg",
+            "sha256": "64e366b21e22a57fd517bf42a9c932b995080c45b9b0867046caecfceba4c3cf",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/F9H/80BU/K92YBH1O/F9H80BUK92YBH1O.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_03-319f6a56f8b4.jpg",
+            "sha256": "319f6a56f8b45c4bceb4e777c0b2410bb3becc2e6b0d9d7ac80a77a8b658e586",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FMA/3CHE/K9705ZSI/FMA3CHEK9705ZSI.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_04-68c53fabca71.jpg",
+            "sha256": "68c53fabca71a656dda77dc38598c9d050cc70237a08f44564e95b13c1c942bc",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FS3/GQFZ/K92YBHRI/FS3GQFZK92YBHRI.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_05-6ca8418c61f5.jpg",
+            "sha256": "6ca8418c61f5515fc4ed44353a33c421212bd24ca16e264dde083b4be2b1cfc5",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/F50/PNQF/K92YBGX8/F50PNQFK92YBGX8.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_06-c7d6673304c2.jpg",
+            "sha256": "c7d6673304c2c4e8ae3d6704d012e80649530fd4b0dfa42a72d6869d4b49d95c",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/F38/BJH7/K92YBHU4/F38BJH7K92YBHU4.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-002/step_07-48ede8bee0aa.jpg",
+            "sha256": "48ede8bee0aa2e436af69436a02a0079d08ed2966e555a357ab1492568a870be",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://content.instructables.com/F5U/6VKR/K9705ZV8/F5U6VKRK9705ZV8.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 6,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/NO-GLUE-Cardboard-Phone-Stand/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:CARD-003:home-2026-11-18-v1",
+      "title": "Cardboard picture frame",
+      "summary": "The creator uses cardboard and found decorations to make personalized frames for standard photographs.",
+      "materials": [
+        "Dry cardboard, source templates, ruler, knife, glue, tape and decorative scraps."
+      ],
+      "steps": [
+        "Gather cardboard, templates and decorative scraps.",
+        "Print and cut the source stencils.",
+        "Trace the frame parts onto cardboard.",
+        "Cut out parts A, B and C.",
+        "Cut the back-panel hanging openings.",
+        "Check all three pieces fit.",
+        "Glue the front and back frame pieces together.",
+        "Choose the decorative covering.",
+        "Glue paper onto the front.",
+        "Fold and glue the outer corners.",
+        "Wrap the paper around the outside edges.",
+        "Fold the inner paper edges behind the opening.",
+        "Insert the photo; tape the removable back flap.",
+        "Dry and display the finished frame."
+      ],
+      "safety_note": "Print the source templates at actual size. Adult knife handling. Use lightweight photos; check hanging strength.",
+      "photos": {
+        "source_url": "https://www.instructables.com/DIY-PICTURE-FRAME-From-Cardboard-and-Decorative-Ma/",
+        "credit": "upmade / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "04_Cardboard/CARD-003_Cardboard_Picture_Frame",
+        "version": "home-2026-11-18-v1",
+        "source_id": "CARD-003",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/finished_product-049cbd194573.jpg",
+          "sha256": "049cbd194573da3854283cc6a171238b26424d2941114e85657f53a080042106",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/F9I/AZOV/K9705WXE/F9IAZOVK9705WXE.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_01-334bb6f5c1ea.jpg",
+            "sha256": "334bb6f5c1ea38b3a4c81dd2029708ea01254ad68a4eeff63aef408129d63992",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/F7V/WG5K/K931FTNA/F7VWG5KK931FTNA.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_02-1f7b75e7c1ea.jpg",
+            "sha256": "1f7b75e7c1eac54b866840fbe8b4b4f53a50233cd6357340a83f781b83972c43",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FHI/V0MR/K931FTHM/FHIV0MRK931FTHM.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_03-f7f9042b86e0.jpg",
+            "sha256": "f7f9042b86e07f8349bcb31ed855828c05ae10253a5d8603fe2dcc898af68a1a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FRC/XE80/K931FTHS/FRCXE80K931FTHS.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_04-cb80926d0781.jpg",
+            "sha256": "cb80926d0781e3d10e56f4b29bb63484076c7c9511b1fdd44f71fab0839bcdfc",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FJ0/2GZD/K931FTI4/FJ02GZDK931FTI4.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_05-a754ddac486a.jpg",
+            "sha256": "a754ddac486aea8dca1a122c6fa005502ac046309d4795c0b97550d831d9cebb",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FD3/RNSI/K931FTIU/FD3RNSIK931FTIU.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_06-4f061f518a73.jpg",
+            "sha256": "4f061f518a7377d5abfda141b19b596dfa12da7ba1ceb6f35c3e4967967ff5db",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FAQ/M1LB/K931FTLO/FAQM1LBK931FTLO.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_07-7f3469496e14.jpg",
+            "sha256": "7f3469496e14116e4ca83e4adf5ca89c743aa73fbc9170345ff4961d963e0da1",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://content.instructables.com/F9Q/KGFZ/K931FTMF/F9QKGFZK931FTMF.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 6,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_08-daa51ba6bbd4.jpg",
+            "sha256": "daa51ba6bbd447a4196bffeaf116e32730a1efd23a42db1dbba40d188faa40c5",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_08.jpg",
+            "original_image_url": "https://content.instructables.com/F20/KUCD/K9702KQC/F20KUCDK9702KQC.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 7,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_09-62db6616dfa0.jpg",
+            "sha256": "62db6616dfa0c4633e23c394ba3b82239830f83360723837b57882d01981d5b2",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_09.jpg",
+            "original_image_url": "https://content.instructables.com/FIS/0Q07/K9703AE3/FIS0Q07K9703AE3.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 8,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_10-913ea3df2ee2.jpg",
+            "sha256": "913ea3df2ee22678fbbab1448cacfd6f48565af0a9ea8dc827c6ff2ecb443aa5",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_10.jpg",
+            "original_image_url": "https://content.instructables.com/F38/B5TI/K9703ANO/F38B5TIK9703ANO.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 9,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_11-1595590923a3.jpg",
+            "sha256": "1595590923a3dd59d1d0b6b0fd08a68902c5e9728d54ec217031f822b545a085",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 11,
+            "source_local_photo": "photos/step_11.jpg",
+            "original_image_url": "https://content.instructables.com/FOB/CJ1A/K9703AO4/FOBCJ1AK9703AO4.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 10,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_12-da5e85b8dbe3.jpg",
+            "sha256": "da5e85b8dbe392c1271ac98cd628c4c9e7b6d9adf187a1b48bf700d385a6064c",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 12,
+            "source_local_photo": "photos/step_12.jpg",
+            "original_image_url": "https://content.instructables.com/F18/UMSE/K9703B6Q/F18UMSEK9703B6Q.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 11,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_13-6f83e4b040d6.jpg",
+            "sha256": "6f83e4b040d6b69f663c673cd764c7068b612ef192cb4f048d9be5ef3b6e6cf0",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 13,
+            "source_local_photo": "photos/step_13.jpg",
+            "original_image_url": "https://content.instructables.com/FK6/NPQH/K9703BYL/FK6NPQHK9703BYL.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 12,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/CARD-003/step_14-aa583c31ab85.jpg",
+            "sha256": "aa583c31ab85678f6fdeab7352d9aba4ab04d6add25a009e04d410957405fcc4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 14,
+            "source_local_photo": "photos/step_14.jpg",
+            "original_image_url": "https://content.instructables.com/FDN/9TZT/K9703BZP/FDN9TZTK9703BZP.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 13,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/DIY-PICTURE-FRAME-From-Cardboard-and-Decorative-Ma/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
     }
   ],
   "fabric_scraps": [
@@ -516,202 +2064,806 @@
       "source": "https://delaneydesigns.co.uk/coasters/",
       "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
       "conditions": []
+    },
+    {
+      "id": "tutorial:FABRIC-002:home-2026-11-18-v1",
+      "title": "Fabric corner bookmark",
+      "summary": "Bravo Dada shares sewn corner bookmarks as small projects for readers and handmade gifts.",
+      "materials": [
+        "Clean fabric scraps, interfacing, source template, thread, scissors, iron and sewing machine."
+      ],
+      "steps": [
+        "Cut fabric and interfacing; fuse the interfacing.",
+        "Prepare and sew the folded front section.",
+        "Sew front and back, leaving a turning opening.",
+        "Turn right-side out and press.",
+        "Edge-stitch the back while keeping the front corner usable.",
+        "Slip the finished bookmark over a page corner."
+      ],
+      "safety_note": "Check template scale and seam allowances. Iron and needle handling require care. Use scraps large enough for the pattern.",
+      "photos": {
+        "source_url": "https://www.instructables.com/DIY-How-to-Make-Small-and-Large-Fabric-Corner-Book/",
+        "credit": "Bravo Dada / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "05_Fabric_Scraps/FABRIC-002_Fabric_Corner_Bookmark",
+        "version": "home-2026-11-18-v1",
+        "source_id": "FABRIC-002",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/finished_product-2f841cc2fe67.jpg",
+          "sha256": "2f841cc2fe6790b68029f1c7eaf7690339ab04cf8520798bc71345e8dcb142b4",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/FTC/LEVL/LGP4X67M/FTCLEVLLGP4X67M.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/step_01-ece3573b4e88.jpg",
+            "sha256": "ece3573b4e88acb837f542a05168db7643eb6a6ffecaa10f866c9c6d359b21da",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FDF/Y82Y/LGP4X8HK/FDFY82YLGP4X8HK.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/step_02-3d5f5ded9790.jpg",
+            "sha256": "3d5f5ded9790b409990a775a6d79175d86734b46611da0f64011e56d5622eb03",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/F7V/ZZFL/LGP4X9M4/F7VZZFLLGP4X9M4.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/step_03-884b9c8e7ebf.jpg",
+            "sha256": "884b9c8e7ebf056ce6850943bbbb651dc6e3c6c32e4ed2d9a5d5a70198719dff",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/F2V/QXZG/LGP4XMMD/F2VQXZGLGP4XMMD.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/step_04-2feadc68c629.jpg",
+            "sha256": "2feadc68c629f0c8810850d1e38f9ad18c93a83a30ae34782eab93c39efa3d34",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FOX/VWCG/LGP4XMR7/FOXVWCGLGP4XMR7.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/step_05-8b61c1c066d6.jpg",
+            "sha256": "8b61c1c066d69108745b0155818592eb02619e3d1b6995bcb0bc8e42b764879d",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FXI/W57U/LGP4XN99/FXIW57ULGP4XN99.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-002/step_06-8afedf35c661.jpg",
+            "sha256": "8afedf35c66177a5705bbb10b87ce0a7a4bbce1c5d1164e81073cf86a1b567ea",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FOH/9EY6/LGP4XNJW/FOH9EY6LGP4XNJW.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/DIY-How-to-Make-Small-and-Large-Fabric-Corner-Book/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:FABRIC-003:home-2026-11-18-v1",
+      "title": "Earbud pouch keychain",
+      "summary": "The maker designed a small pouch for leftover sewing fabric and includes both machine-cut and hand-cut options.",
+      "materials": [
+        "Fabric scraps, printed pattern, thread, pins, scissors, sewing machine and keyring."
+      ],
+      "steps": [
+        "Print and check the pattern at actual size.",
+        "Trace and cut the fabric by hand.",
+        "Hem the straight edges of the back pieces.",
+        "Layer the front, overlapping back pieces and keyring tab.",
+        "Sew the perimeter and trim the seam.",
+        "Turn right-side out and add the keyring."
+      ],
+      "safety_note": "This summary uses the hand-cut branch. Confirm the printed pattern dimensions before cutting. Secure the keyring tab.",
+      "photos": {
+        "source_url": "https://www.instructables.com/Earbud-Pouch-Keychain/",
+        "credit": "egmacv / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "05_Fabric_Scraps/FABRIC-003_Earbud_Pouch_Keychain",
+        "version": "home-2026-11-18-v1",
+        "source_id": "FABRIC-003",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/finished_product-2658cc0630e9.jpg",
+          "sha256": "2658cc0630e903a8d0dc9a980b7e4c78b038195b03b7c1c02c341bf56e363566",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/FYP/GEXR/KTR8EAV2/FYPGEXRKTR8EAV2.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/step_01-856fe0767f89.jpg",
+            "sha256": "856fe0767f890e6f0879f28e4850a2069f0aad67dfde8f6b356b90ec11a18792",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FZG/HDMZ/KTR8E8W7/FZGHDMZKTR8E8W7.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/step_02-02eae8ea1b2c.jpg",
+            "sha256": "02eae8ea1b2c61c3ceae31a103449cb3552a4551b2eee44f915505fe8e5b7904",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FAC/AB94/KTR8E8WW/FACAB94KTR8E8WW.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/step_03-c621b05ff075.jpg",
+            "sha256": "c621b05ff0752c648f402027fdf874e4e8dd3cce4324a8035521ed5b1054e83b",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/F4Z/GFRU/KTR8E94V/F4ZGFRUKTR8E94V.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/step_04-44f979ceb402.jpg",
+            "sha256": "44f979ceb40266794f8574d4a0ee124b16b045a2941f8ffbc7a8f954e06dcb48",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FPX/FVS9/KTR8E9MW/FPXFVS9KTR8E9MW.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/step_05-b8aaabfc7bf0.jpg",
+            "sha256": "b8aaabfc7bf034bedce8f8f4a01d037bd319157cc6e32f52a519dfe38a2fd2ea",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FQT/EQJL/KTR8E9TO/FQTEQJLKTR8E9TO.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-003/step_06-bcc848f836b5.jpg",
+            "sha256": "bcc848f836b57f978c3cbec07411c3764f50d1ea2cc551c718cc69fd3c52957a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 11,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FMK/UGT0/KTR8EABC/FMKUGT0KTR8EABC.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/Earbud-Pouch-Keychain/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:FABRIC-004:home-2026-11-18-v1",
+      "title": "Fabric-covered button magnets",
+      "summary": "The creator wanted to preserve favorite fabric prints by covering buttons and adding magnets.",
+      "materials": [
+        "Small fabric scraps, cover-button kit, tape, scissors, magnets and suitable glue."
+      ],
+      "steps": [
+        "Choose the part of the fabric print to display.",
+        "Cut a fabric square and center the button shell.",
+        "Fold the first corners into the back.",
+        "Tuck the remaining fabric neatly inside.",
+        "Press in the button backing using the kit tool.",
+        "Glue on the magnet and let the bond cure."
+      ],
+      "safety_note": "Keep magnets and small parts away from children. Check the glue bond before use; this is decorative, not load-rated.",
+      "photos": {
+        "source_url": "https://www.instructables.com/Scrap-Fabric-Button-Magnets/",
+        "credit": "nikkubas / Instructables",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "05_Fabric_Scraps/FABRIC-004_Fabric_Button_Magnets",
+        "version": "home-2026-11-18-v1",
+        "source_id": "FABRIC-004",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/finished_product-7ef7c589435b.jpg",
+          "sha256": "7ef7c589435b3b672c2c8ff750bbe785a4c1d7f996fc0105d5180c79d8b84f31",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://content.instructables.com/F44/OB31/L5PBWDXV/F44OB31L5PBWDXV.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/step_01-6fea94919f12.jpg",
+            "sha256": "6fea94919f12618fb0782b2867c6bb5a246310d2315683f96db5c0855fa978ee",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/FOL/ODCC/L5PBWESR/FOLODCCL5PBWESR.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/step_02-c6cd379d674b.jpg",
+            "sha256": "c6cd379d674bd983513179d991478546472e70d10e40b4596bce512790ba8dbf",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FH9/T07F/L5PBWEUA/FH9T07FL5PBWEUA.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/step_03-7f35a354492c.jpg",
+            "sha256": "7f35a354492ce28fec09259870c83633b8d9686385e1215a75400676a548a066",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/F0Y/5IN5/L5PBWFPU/F0Y5IN5L5PBWFPU.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/step_04-dd65eada083e.jpg",
+            "sha256": "dd65eada083ec09685d5a1751999ad14ec490a150c1638f8ec9a50154754ddf6",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FBV/SISN/L5PBWFXL/FBVSISNL5PBWFXL.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/step_05-ed4361f21ad1.jpg",
+            "sha256": "ed4361f21ad142c133be868e3b77768c056adee00e948229d97a566b41e6e8f2",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FTN/X52I/L5PBWKEE/FTNX52IL5PBWKEE.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/FABRIC-004/step_06-6739f7b1f7e5.jpg",
+            "sha256": "6739f7b1f7e5e570f61e1f9b6bd7f00ea5b9ff667fc56aff623b38e5c50df8bd",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FYW/J0WB/L5PBWKEL/FYWJ0WBL5PBWKEL.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+            "step_index": 5,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.instructables.com/Scrap-Fabric-Button-Magnets/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
     }
   ],
   "coconut_shells": [
     {
-      "id": "tutorial:COCO-004:home-2026-11-18-v1",
-      "title": "Coconut-shell trinket bowl",
-      "summary": "The source demonstrates a coconut bowl. SNAPTURE adapts the result for decorative storage of small non-food items.",
+      "id": "tutorial:COCO-002:home-2026-11-18-v1",
+      "title": "Coconut-shell earrings",
+      "summary": "The maker developed an earring design from doodles and used polished coconut shell for the finished pair.",
       "materials": [
-        "Dry shell half, sandpaper, suitable holding tools and optional decorative finish."
+        "Dry shell pieces, paper template, fine saw, drill, files, sandpaper, eyelets and ear wires."
       ],
       "steps": [
-        "Gather the shell and preparation tools.",
-        "If starting whole, have a capable adult drain it.",
-        "Have the adult mark and open the shell safely.",
-        "Remove remaining flesh; clean, dry and sand inside.",
-        "Smooth the outside and apply an optional suitable finish."
+        "Sketch possible earring shapes.",
+        "Refine the final design.",
+        "Transfer mirrored patterns onto the shell.",
+        "Drill access holes and saw out the shapes.",
+        "File, sand and polish the shell pieces.",
+        "Fit the attachment eyelets.",
+        "Attach suitable ear wires and connecting rings.",
+        "Inspect the pair and check every connection."
       ],
-      "safety_note": "Prefer an already-open shell. Adult cutting and sanding; control dust. The source sealant is unspecified, so this adaptation is for non-food storage only.",
+      "safety_note": "Adult tool work and dust control required. Use suitable skin-contact jewelry findings. The source shows attached ear wires but omits their making process.",
       "photos": {
-        "source_url": "https://www.instructables.com/How-To-Coconut-Bowl/",
-        "credit": "goldenbacon / Instructables",
+        "source_url": "https://www.instructables.com/Coconut-Shell-Earrings/",
+        "credit": "Omnivent / Instructables",
         "photo_rights": "Not verified for app reuse",
-        "relative_dir": "06_Coconut_Shells/COCO-004_Coconut_Trinket_Bowl",
-        "verified_date": "2026-11-18",
+        "relative_dir": "06_Coconut_Shells/COCO-002_Coconut_Shell_Earrings",
         "version": "home-2026-11-18-v1",
-        "source_id": "COCO-004",
-        "steps": [
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source tutorial visual",
-            "source_step_url": "https://www.instructables.com/How-To-Coconut-Bowl/#step1",
-            "download_url": "https://content.instructables.com/FEF/9Q3Z/G619KJ6G/FEF9Q3ZG619KJ6G.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
-            "source_stage": 1,
-            "source_local_photo": "photos/step_01.jpg",
-            "original_image_url": "https://content.instructables.com/FEF/9Q3Z/G619KJ6G/FEF9Q3ZG619KJ6G.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-004/step_01-19b1f45f9cdd.jpg",
-            "step_index": 0,
-            "sha256": "19b1f45f9cdd832870286f1f19c24a878be8c4d8ef6d17225dcb79e5ec406e4c"
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source tutorial visual",
-            "source_step_url": "https://www.instructables.com/How-To-Coconut-Bowl/#step2",
-            "download_url": "https://content.instructables.com/FJZ/1WQ5/G61ARM0E/FJZ1WQ5G61ARM0E.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
-            "source_stage": 2,
-            "source_local_photo": "photos/step_02.jpg",
-            "original_image_url": "https://content.instructables.com/FJZ/1WQ5/G61ARM0E/FJZ1WQ5G61ARM0E.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-004/step_02-8b89aeb588a0.jpg",
-            "step_index": 1,
-            "sha256": "8b89aeb588a0b0a44024eabc2dd2f7d2d679e9ae72f142e34550e95d9627f98d"
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source tutorial visual",
-            "source_step_url": "https://www.instructables.com/How-To-Coconut-Bowl/#step3",
-            "download_url": "https://content.instructables.com/F52/E7S3/G619KJAU/F52E7S3G619KJAU.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
-            "source_stage": 3,
-            "source_local_photo": "photos/step_03.jpg",
-            "original_image_url": "https://content.instructables.com/F52/E7S3/G619KJAU/F52E7S3G619KJAU.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-004/step_03-aafef855d126.jpg",
-            "step_index": 2,
-            "sha256": "aafef855d126f46c28ab24fb21ab37ba5dda6a829bcb6d4223c529d155cdf702"
-          },
-          {
-            "photo_status": "Dedicated process photo needed",
-            "visual_type": "Source tutorial visual",
-            "source_step_url": "https://www.instructables.com/How-To-Coconut-Bowl/#step4",
-            "source_stage": 4,
-            "source_local_photo": null,
-            "original_image_url": null,
-            "url": null,
-            "step_index": 3,
-            "visual_note": "Dedicated process photo needed. Follow the reference text."
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source tutorial visual",
-            "source_step_url": "https://www.instructables.com/How-To-Coconut-Bowl/#step5",
-            "download_url": "https://content.instructables.com/FI1/0YTP/G61AVQKK/FI10YTPG61AVQKK.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
-            "source_stage": 5,
-            "source_local_photo": "photos/step_05.jpg",
-            "original_image_url": "https://content.instructables.com/FI1/0YTP/G61AVQKK/FI10YTPG61AVQKK.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-004/step_05-d65d291403cf.jpg",
-            "step_index": 4,
-            "visual_note": "Finished-bowl reference; sanding and finish application are not separately photographed.",
-            "sha256": "d65d291403cf7cbfb111c9e726068ff84b2c5e440fbd2ca6bc5bdec6ed651b6f"
-          }
-        ],
+        "source_id": "COCO-002",
         "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/finished_product-bce235adc4d2.jpg",
+          "sha256": "bce235adc4d28fc028b650e599eed1f3c95818b315ed33e3459a7f4f0d45c874",
           "photo_status": "Downloaded source reference",
-          "download_url": "https://content.instructables.com/FI1/0YTP/G61AVQKK/FI10YTPG61AVQKK.jpg?auto=webp&width=1000&fit=bounds",
+          "visual_type": "Finished-product photograph",
           "source_stage": "finished",
           "source_local_photo": "photos/finished_product.jpg",
-          "original_image_url": "https://content.instructables.com/FI1/0YTP/G61AVQKK/FI10YTPG61AVQKK.jpg?auto=webp",
-          "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-004/finished_product-d65d291403cf.jpg",
-          "visual_type": "Finished-product photograph",
-          "sha256": "d65d291403cf7cbfb111c9e726068ff84b2c5e440fbd2ca6bc5bdec6ed651b6f"
-        }
+          "original_image_url": "https://content.instructables.com/FH0/38NY/I9UDGJGM/FH038NYI9UDGJGM.jpg?auto=webp"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_01-d51244eacc24.jpg",
+            "sha256": "d51244eacc24e2fc22c19b3cd67bfcaf77ddd549f3b953e3c6557a2b8db8d817",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://content.instructables.com/F0X/ESC3/I9UDDCLF/F0XESC3I9UDDCLF.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_02-707406c4562c.jpg",
+            "sha256": "707406c4562c589ed37204b3efc6f348248abe5e59f460aa002e5059ba76e781",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://content.instructables.com/FQZ/HIXR/I9UDDCLG/FQZHIXRI9UDDCLG.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_03-83edaf8af6ae.jpg",
+            "sha256": "83edaf8af6aebbc9769ea16171d99eb8e12ec0443a5b0f54758e5651e4f9c27a",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://content.instructables.com/FM1/YELY/I9UDDCMH/FM1YELYI9UDDCMH.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_04-470d8e7c422a.jpg",
+            "sha256": "470d8e7c422a79799af3e625d2257f256984bf2d14d272f4a0bf470eaf9d65c7",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://content.instructables.com/FDO/5V8A/I9UDDCMP/FDO5V8AI9UDDCMP.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_05-b957264964ed.jpg",
+            "sha256": "b957264964edecb271b95580e6f96cb0febb57e93f63be4dbed73c789a9b6e56",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://content.instructables.com/FUC/O2PC/I9UDDCNR/FUCO2PCI9UDDCNR.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_06-aa7a8652bda4.jpg",
+            "sha256": "aa7a8652bda428fc401fc7d74222b771bb45c3d400af2cda7ea0438bef263968",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://content.instructables.com/FVL/ZQW1/I9UDDCS9/FVLZQW1I9UDDCS9.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_07-acb74f7ef14d.jpg",
+            "sha256": "acb74f7ef14d59aa32e04875f8b1352f6e348ef0aa13e7620a3af6d901662391",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://content.instructables.com/F8S/L19T/I9UDDCU5/F8SL19TI9UDDCU5.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 6,
+            "visual_note": "Source shows the attached findings; it does not photograph the ear-wire making process."
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-002/step_08-4d6dbbd78c9f.jpg",
+            "sha256": "4d6dbbd78c9fe65140bbad5996e159896a713aa80243d97fd45f57c16e778443",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_08.jpg",
+            "original_image_url": "https://content.instructables.com/FLM/OUUT/I9UDDCY3/FLMOUUTI9UDDCY3.jpg?auto=webp&fit=bounds&frame=1",
+            "step_index": 7,
+            "visual_note": ""
+          }
+        ]
       },
       "status": "educational",
       "can_start": false,
-      "source": "https://www.instructables.com/How-To-Coconut-Bowl/",
-      "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
+      "source": "https://www.instructables.com/Coconut-Shell-Earrings/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:COCO-003:home-2026-11-18-v1",
+      "title": "Coconut-shell jewelry box",
+      "summary": "Muhaiminah Faiz presents a reuse project that turns matching shell halves into a hinged keepsake box.",
+      "materials": [
+        "Matching dry shell halves, sandpaper, hinge, hasp, screws, drill and optional varnish."
+      ],
+      "steps": [
+        "Select matching prepared shell halves.",
+        "Sand their inner and outer surfaces.",
+        "Patch an unwanted drain hole if necessary.",
+        "Optionally finish the shells and let them cure.",
+        "Align the halves and position the hinge and hasp.",
+        "Check the marked fitting positions.",
+        "Drill the hardware pilot holes carefully.",
+        "Check that the hasp conforms to the curved shell.",
+        "Attach the hinge and closure with screws.",
+        "Check the closure and finish the box."
+      ],
+      "safety_note": "Start with safely opened shells. Adult drilling and fitting required. Source step 1 shows prepared halves rather than the opening process.",
+      "photos": {
+        "source_url": "https://www.cutoutandkeep.net/projects/coconut-shell-jewelry-box",
+        "credit": "Muhaiminah Faiz / Cut Out + Keep",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "06_Coconut_Shells/COCO-003_Coconut_Jewelry_Box",
+        "version": "home-2026-11-18-v1",
+        "source_id": "COCO-003",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/finished_product-9e7231864965.jpg",
+          "sha256": "9e7231864965f0a0880db236d5fc9f554adbf2ace81b6c1d42aabb019ed15edf",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://images.coplusk.net/project_images/185673/image/medium_106195_2F2015-03-08-162010-20150225_122526.jpg"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_01-a7b0edeb4070.jpg",
+            "sha256": "a7b0edeb4070c4decea56eb0311efa3393aac6d7fe19a4b7f8c4429e824283b6",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199033/full_106195_2F2014-12-10-134154-20130518_105039.jpg",
+            "step_index": 0,
+            "visual_note": "Prepared-shell reference; the opening process is not shown."
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_02-e81de83a3767.jpg",
+            "sha256": "e81de83a376769319e3085983f179222308eba673f74d2acde5aefd510b31eed",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199034/full_106195_2F2014-12-10-133507-PicMonkey%2BCollage.jpg",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_03-4b93693afd23.jpg",
+            "sha256": "4b93693afd23efa29f57c6676f884eeb93e83044250a98499a1175331fd50987",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199035/full_106195_2F2014-12-10-133511-PicMonkey%2BCollage1.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_04-2ef289a1f1f8.jpg",
+            "sha256": "2ef289a1f1f8b003d218d438d88ae64f2b21ef938606a53cc94727a1aa1164b1",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199038/full_106195_2F2014-12-10-133604-20130518_124628.jpg",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_05-cfa8fe481651.jpg",
+            "sha256": "cfa8fe48165119ebb2a64486e9fb2631edb1437971a8a850fad390057c6bd597",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199039/full_106195_2F2014-12-10-133701-mark%2B.jpg",
+            "step_index": 4,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_06-4991d9f63a2a.jpg",
+            "sha256": "4991d9f63a2a5055e8e9e359a622cc7da673c4fee6d8d594aebb976ea7c1ce83",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 6,
+            "source_local_photo": "photos/step_06.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199040/full_106195_2F2014-12-10-133706-marking.jpg",
+            "step_index": 5,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_07-a89f33740f16.jpg",
+            "sha256": "a89f33740f161c3c89ec5479b0400d3acdcca30621648a7c414ac2d17f141471",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 7,
+            "source_local_photo": "photos/step_07.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199041/full_106195_2F2014-12-10-133722-drill%2Bholes.jpg",
+            "step_index": 6,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_08-1bd5cf3055d2.jpg",
+            "sha256": "1bd5cf3055d27f9cf1b6cc516d28e4cc0416b1a0ea89504dba9a4433ad632357",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 8,
+            "source_local_photo": "photos/step_08.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199042/full_106195_2F2014-12-10-133809-20130523_195928.jpg",
+            "step_index": 7,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_09-5735790ec73b.jpg",
+            "sha256": "5735790ec73bbcde67e89a0eeed3d3948baa8f056f3ca56f8dff8c1814b5145d",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 9,
+            "source_local_photo": "photos/step_09.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199044/full_106195_2F2014-12-10-133916-attach%2Bparts.jpg",
+            "step_index": 8,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/COCO-003/step_10-5b7c3504db8d.jpg",
+            "sha256": "5b7c3504db8d6c495bb9e58976e23817e6dad550023500ff5e30f7cb91257cf4",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 10,
+            "source_local_photo": "photos/step_10.jpg",
+            "original_image_url": "https://images.coplusk.net/projects/106195/steps/199045/full_106195_2F2014-12-10-133924-attaching%2Block.jpg",
+            "step_index": 9,
+            "visual_note": ""
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.cutoutandkeep.net/projects/coconut-shell-jewelry-box",
+      "review_note": "Source tutorial for reference.",
       "conditions": []
     }
   ],
   "dry_untreated_wood_scraps": [
     {
-      "id": "tutorial:WOOD-001:home-2026-11-18-v1",
-      "title": "Wooden pencil holder",
-      "summary": "Bosch combines natural wood texture with desk storage by drilling stationery holes in a short log section. This is a design rationale.",
+      "id": "tutorial:WOOD-002:home-2026-11-18-v1",
+      "title": "Wooden phone and photo stand",
+      "summary": "Anika and her daughter developed a scrap-wood phone stand as a Father's Day desk gift.",
       "materials": [
-        "Thick untreated wood offcut, measuring tool, pencil, saw, clamps, sandpaper, drill and eye protection; optional glue decoration."
+        "Dry untreated boards, screws, wood glue, drill, sanding supplies, small clip and optional finish."
       ],
       "steps": [
-        "Measure and mark the intended height.",
-        "Clamp securely and saw to length.",
-        "Sand the cut surface.",
-        "Re-clamp and drill stationery holes.",
-        "Add optional decoration and allow it to set."
+        "Attach the rear support to the main board.",
+        "Attach the front phone rests, leaving a charging-cable gap.",
+        "Sand and apply an optional finish.",
+        "Optionally add a border or message.",
+        "Glue on the photo clip and let it set."
       ],
-      "safety_note": "Only suitable for a thick dry untreated offcut, not arbitrary scraps. Inspect for embedded metal. Sawing and drilling require practical safety review.",
+      "safety_note": "Follow the source cut list and check device fit. Use known untreated wood without embedded metal. Adult drilling; allow finishes to cure.",
       "photos": {
-        "source_url": "https://www.bosch-diy.com/gb/en/all-about-diy/step-by-step-project/penholder",
-        "credit": "Bosch DIY / Robert Bosch Power Tools",
+        "source_url": "https://www.anikasdiylife.com/diy-phone-holder-photo-display/",
+        "credit": "Anika Gandhi / Anika’s DIY Life",
         "photo_rights": "Not verified for app reuse",
-        "relative_dir": "07_Dry_Untreated_Wood_Scraps/WOOD-001_Wooden_Pencil_Holder",
-        "verified_date": "2026-11-18",
+        "relative_dir": "07_Dry_Untreated_Wood_Scraps/WOOD-002_Wooden_Phone_And_Photo_Stand",
         "version": "home-2026-11-18-v1",
-        "source_id": "WOOD-001",
-        "steps": [
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source process photograph",
-            "source_stage": 1,
-            "source_local_photo": "photos/step_01.jpg",
-            "original_image_url": "https://www.bosch-diy.com/images/penholder-1-bosch-diy--d4f5af839bbb48a6b74fb3e819cc2af7.jpg?imgWidth=960&imgHeight=540&scale=1",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-001/step_01-58313bf2868f.jpg",
-            "step_index": 0,
-            "sha256": "58313bf2868f69ffa90b8164cb128051bece5b4d0b6b6232c73eb8a246c5769d"
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source process photograph",
-            "source_stage": 2,
-            "source_local_photo": "photos/step_02.jpg",
-            "original_image_url": "https://www.bosch-diy.com/images/penholder-2-bosch-diy--ca0d373f6ad1476c8cffc3d79c05d28e.jpg?imgWidth=960&imgHeight=540&scale=1",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-001/step_02-440e325c0eed.jpg",
-            "step_index": 1,
-            "sha256": "440e325c0eeddb8dde76dbafbe234aea5bb515f1effda1016e8d30fe3f225d94"
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source process photograph",
-            "source_stage": 3,
-            "source_local_photo": "photos/step_03.jpg",
-            "original_image_url": "https://www.bosch-diy.com/images/penholder-3-bosch-diy--156521e7a9f341449d4c57cffdaf1937.jpg?imgWidth=960&imgHeight=540&scale=1",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-001/step_03-36ecf4664e43.jpg",
-            "step_index": 2,
-            "sha256": "36ecf4664e43197c8f7bb3f8c7a3b68db38e239736b02cdb5d581076b8291484"
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source process photograph",
-            "source_stage": 4,
-            "source_local_photo": "photos/step_04.jpg",
-            "original_image_url": "https://www.bosch-diy.com/images/penholder-4-bosch-diy--24e56dab0fee4f15b88c902abb344efd.jpg?imgWidth=960&imgHeight=540&scale=1",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-001/step_04-0fe02da99ce7.jpg",
-            "step_index": 3,
-            "sha256": "0fe02da99ce7c0b9084ff75aa525d9c6ea1c90cf9d99b61c67d085bb93949c6c"
-          },
-          {
-            "photo_status": "Downloaded source reference",
-            "visual_type": "Source process photograph",
-            "source_stage": 5,
-            "source_local_photo": "photos/step_05.jpg",
-            "original_image_url": "https://www.bosch-diy.com/images/penholder-5a-bosch-diy--6e3e7985ce3243cf9d485d83d9b28bd4.jpg?imgWidth=960&imgHeight=540&scale=1",
-            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-001/step_05-403dbbdd4719.jpg",
-            "step_index": 4,
-            "sha256": "403dbbdd47193ea0dc2689f169e73aef4423a0d28713038f19ec41e6f6a70e92"
-          }
-        ],
+        "source_id": "WOOD-002",
         "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-002/finished_product-281b6804ec2f.jpg",
+          "sha256": "281b6804ec2f77f8c7eb43461484ba48994a5d4d61fa7c16e40ff90321d822e1",
           "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
           "source_stage": "finished",
           "source_local_photo": "photos/finished_product.jpg",
-          "original_image_url": "https://www.bosch-diy.com/images/penholder-5b-bosch-diy--12fcdff966464d0898056238eac2cd72.jpg?imgWidth=960&imgHeight=540&scale=1",
-          "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-001/finished_product-1643ae320eac.jpg",
-          "visual_type": "Finished-product photograph",
-          "sha256": "1643ae320eacbf659b68e051d5ae99349f57a29a39cec101b21eabf3ac4c412e"
-        }
+          "original_image_url": "https://www.anikasdiylife.com/wp-content/uploads/2016/05/DIY-phone-stand-Anikas-DIY-Life-700-1.jpg"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-002/step_01-121d4bddadfc.jpg",
+            "sha256": "121d4bddadfc23587aa6d73aaf2686f2c9106dcb6da83b685735c069d960f5ed",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://www.anikasdiylife.com/wp-content/uploads/2016/05/DIY-Phone-holder-photo-holder-Anikas-DIY-Life-700-2.jpg",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-002/step_02-93548fba802a.jpg",
+            "sha256": "93548fba802aa4d094faab61f2807970c3e5f2bcf18e66635991c40e59a6244d",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://www.anikasdiylife.com/wp-content/uploads/2016/05/DIY-Phone-holder-photo-holder-Anikas-DIY-Life-700-3.jpg",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-002/step_03-12df70bea5e5.jpg",
+            "sha256": "12df70bea5e55a5b3381757d30445f41798f941953f57220a620b1b65715cffd",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://www.anikasdiylife.com/wp-content/uploads/2016/05/DIY-Phone-holder-photo-holder-Anikas-DIY-Life-700-4.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-002/step_04-1fb8e0379953.jpg",
+            "sha256": "1fb8e0379953e0b9eb531947dc8daaedb1c561ed5777577c01745e18ea69f253",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://www.anikasdiylife.com/wp-content/uploads/2016/05/DIY-Phone-holder-photo-holder-Anikas-DIY-Life-700-7.jpg",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-002/step_05-3129ee0659e9.jpg",
+            "sha256": "3129ee0659e9cdeb96f6d67557a321aa4a11500607a4ce7ff81ec56b66417d8b",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://www.anikasdiylife.com/wp-content/uploads/2016/05/DIY-Phone-holder-photo-holder-Anikas-DIY-Life-700-8.jpg",
+            "step_index": 4,
+            "visual_note": ""
+          }
+        ]
       },
       "status": "educational",
       "can_start": false,
-      "source": "https://www.bosch-diy.com/gb/en/all-about-diy/step-by-step-project/penholder",
-      "review_note": "Read-only research tutorial; not expert or CESD approval. Photo reuse permission is unverified.",
+      "source": "https://www.anikasdiylife.com/diy-phone-holder-photo-display/",
+      "review_note": "Source tutorial for reference.",
+      "conditions": []
+    },
+    {
+      "id": "tutorial:WOOD-004:home-2026-11-18-v1",
+      "title": "Key-holder catch-all tray",
+      "summary": "Shara built a scrap-wood organizer after keys, glasses and small accessories kept accumulating around the house.",
+      "materials": [
+        "Dry untreated boards and dowels, wood glue, screws, saw, drill, clamps and optional finish."
+      ],
+      "steps": [
+        "Cut and glue the tray body square.",
+        "Cut the rod and glue pegs into drilled holes.",
+        "Prepare the upright panel and rod opening.",
+        "Fit the rod and fasten the holder to the tray.",
+        "Sand, finish if desired, and let everything cure."
+      ],
+      "safety_note": "Follow the source cut list. Select sound untreated wood; adult saw and drill work with clamping. Check peg and base strength.",
+      "photos": {
+        "source_url": "https://www.woodshopdiaries.com/easy-scrap-wood-key-holder-catch-all-tray/",
+        "credit": "Shara / Woodshop Diaries",
+        "photo_rights": "Not verified for app reuse",
+        "relative_dir": "07_Dry_Untreated_Wood_Scraps/WOOD-004_Key_Holder_Catch_All_Tray",
+        "version": "home-2026-11-18-v1",
+        "source_id": "WOOD-004",
+        "finished": {
+          "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-004/finished_product-4450b5cfce64.jpg",
+          "sha256": "4450b5cfce6451028899617bcfab4189ab22a665956404b66eaf64a26789ae16",
+          "photo_status": "Downloaded source reference",
+          "visual_type": "Finished-product photograph",
+          "source_stage": "finished",
+          "source_local_photo": "photos/finished_product.jpg",
+          "original_image_url": "https://www.woodshopdiaries.com/wp-content/uploads/2023/01/Key-holder-organizer.jpg"
+        },
+        "steps": [
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-004/step_01-d55733251af4.jpg",
+            "sha256": "d55733251af464a057e350ecf88c8c39b23590261a5188c43bf899056ac001ec",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 1,
+            "source_local_photo": "photos/step_01.jpg",
+            "original_image_url": "https://www.woodshopdiaries.com/wp-content/uploads/2023/01/glue-up-mitered-joint-on-catch-all-tray.jpg",
+            "step_index": 0,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-004/step_02-dddcdf20606d.jpg",
+            "sha256": "dddcdf20606da4be944f1001e6407e2c1d6b103e2f3eef30343eb3fea61f8757",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 2,
+            "source_local_photo": "photos/step_02.jpg",
+            "original_image_url": "https://www.woodshopdiaries.com/wp-content/uploads/2023/01/pegs-glued-into-key-holder.jpg",
+            "step_index": 1,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-004/step_03-fdd741620a69.jpg",
+            "sha256": "fdd741620a69776ecbe1f9183196011c2f213685bf259343f6d749024fc6643b",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 3,
+            "source_local_photo": "photos/step_03.jpg",
+            "original_image_url": "https://www.woodshopdiaries.com/wp-content/uploads/2023/01/drill-hole-for-key-holder-rod.jpg",
+            "step_index": 2,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-004/step_04-cc1e002680a9.jpg",
+            "sha256": "cc1e002680a97925b4d0a1f0d99b1c11c110fe658815b1532f3d28707c2ce638",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 4,
+            "source_local_photo": "photos/step_04.jpg",
+            "original_image_url": "https://www.woodshopdiaries.com/wp-content/uploads/2023/01/countersunk-holes-on-bottom-of-tray.jpg",
+            "step_index": 3,
+            "visual_note": ""
+          },
+          {
+            "url": "/api/tutorial-assets/home-2026-11-18-v1/WOOD-004/step_05-4450b5cfce64.jpg",
+            "sha256": "4450b5cfce6451028899617bcfab4189ab22a665956404b66eaf64a26789ae16",
+            "photo_status": "Downloaded source reference",
+            "visual_type": "Source tutorial visual",
+            "source_stage": 5,
+            "source_local_photo": "photos/step_05.jpg",
+            "original_image_url": "https://www.woodshopdiaries.com/wp-content/uploads/2023/01/Key-holder-organizer.jpg",
+            "step_index": 4,
+            "visual_note": "Finished-result reference; finish application is not separately photographed."
+          }
+        ]
+      },
+      "status": "educational",
+      "can_start": false,
+      "source": "https://www.woodshopdiaries.com/easy-scrap-wood-key-holder-catch-all-tray/",
+      "review_note": "Source tutorial for reference.",
       "conditions": []
     }
   ]

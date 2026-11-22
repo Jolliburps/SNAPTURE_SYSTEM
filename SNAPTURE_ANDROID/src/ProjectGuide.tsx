@@ -5,12 +5,14 @@ import Check from 'lucide-react-native/icons/check';
 import type { UserProject } from './api';
 import TutorialPhoto, {PhotoCredits} from './TutorialPhoto';
 import PhotoProjectGuide from './PhotoProjectGuide';
+import {useReducedMotion} from './motion';
 
 type Props = {
   project: UserProject;
   onStep: (id: number, step: number, completed: boolean) => Promise<UserProject>;
   onRestart: (id: number) => Promise<UserProject>;
   onDone: () => void;
+  renderFooter?: (busy:boolean)=>React.ReactNode;
   directCompletion?: boolean;
   onChangeIdea?: (project:UserProject)=>void;
   onBusyChange?: (busy:boolean)=>void;
@@ -21,7 +23,7 @@ function Button({ title, onPress, secondary = false, disabled = false }: { title
   return <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[secondary ? s.secondary : s.primary, disabled && s.disabled]}><Text style={secondary ? s.link : s.primaryText}>{title}</Text></Pressable>;
 }
 
-export default function ProjectGuide({ project, onStep, onRestart, onDone, directCompletion=false, onChangeIdea, onBusyChange,onPhotoChange }: Props) {
+export default function ProjectGuide({ project, onStep, onRestart, onDone, directCompletion=false, onChangeIdea, onBusyChange,onPhotoChange, renderFooter }: Props) {
   const [index, setIndex] = useState(() => Math.max(0, project.steps.findIndex((_, i) => !project.completed_steps.includes(i))));
   const [summary, setSummary] = useState(project.status === 'completed');
   const [busy, setBusy] = useState(false);
@@ -34,13 +36,16 @@ export default function ProjectGuide({ project, onStep, onRestart, onDone, direc
   const alive = useRef(true);
   const transitionVersion = useRef(0);
   const scale = useRef(new Animated.Value(1)).current;
+  const reduced = useReducedMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; if (timer.current) clearTimeout(timer.current); }; }, []);
   useEffect(() => {
-    if (!summary) return;
+    if (!summary || reduced) { scale.setValue(1); return; }
     scale.setValue(.7);
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 5 }).start();
-  }, [scale, summary]);
+    const animation=Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 5, isInteraction:false });
+    animation.start();
+    return ()=>animation.stop();
+  }, [scale, summary,reduced]);
   const jump = (next: number) => {
     transitionVersion.current += 1;
     if (timer.current) clearTimeout(timer.current);
@@ -80,21 +85,20 @@ export default function ProjectGuide({ project, onStep, onRestart, onDone, direc
     } },
   ]);
   const done = project.completed_steps.includes(index);
-  if(project.photo_workflow)return <PhotoProjectGuide initial={project} onDone={onDone} onBusyChange={onBusyChange} onChange={onPhotoChange}/>;
+  if(project.photo_workflow)return <PhotoProjectGuide initial={project} onDone={onDone} onBusyChange={onBusyChange} onChange={onPhotoChange} renderFooter={renderFooter}/>;
   const last = index === project.steps.length - 1;
   const earlierComplete = project.steps.every((_,i)=>i>=index || project.completed_steps.includes(i));
   const canChange=Boolean(onChangeIdea && project.can_change_idea!==false && !started && !project.completed_steps.length && project.status!=='completed');
-  if (!project.steps.length) return <ScrollView style={s.viewport} contentContainerStyle={s.page}><Text style={s.title}>Guide unavailable</Text><Text style={s.body}>This older project has no usable steps. Choose a project with published instructions.</Text><Button title="Back to projects" onPress={onDone} /></ScrollView>;
+  if (!project.steps.length) return <ScrollView style={s.viewport} contentContainerStyle={s.page}><Text style={s.title}>Guide unavailable</Text><Text style={s.body}>This older project has no usable steps. Choose a project with published instructions.</Text><Button title="Back to projects" onPress={onDone} />{renderFooter?.(busy)}</ScrollView>;
   return <ScrollView testID="project-guide-scroll" ref={scroll} style={s.viewport} contentContainerStyle={s.page} showsVerticalScrollIndicator>
-    <Pressable accessibilityRole="button" accessibilityLabel="Project information and source" accessibilityState={{expanded:details}} onPress={()=>setDetails(value=>!value)} style={s.secondary}><Text style={s.link}>Project information and source</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Project information" accessibilityState={{expanded:details}} onPress={()=>setDetails(value=>!value)} style={s.secondary}><Text style={s.link}>Project information</Text></Pressable>
     {details?<View style={s.card}>
       <Text style={s.heading}>{project.title}</Text><Text style={s.body}>Input material: {project.material}</Text>
       <Text style={s.body}>{project.summary || 'No separate finished-product description was saved.'}</Text>
       <TutorialPhoto photo={project.reference?.photos?.finished} label={`${project.title}: finished-product reference`}/>
       <Text style={s.heading}>Required materials and tools</Text>{project.materials.map((line,i)=><Text key={i} style={s.body}>{line}</Text>)}
       <Text style={s.heading}>Safety precautions</Text><Text style={s.body}>{project.safety_note}</Text>
-      <Text style={s.heading}>Source and verification status</Text>
-      <Text selectable style={s.body}>{project.reference?.source || 'No source snapshot was saved for this older project. Ask for a reviewed version before starting it again.'}</Text>
+      <Text style={s.heading}>Verification status</Text>
       <Text style={s.small}>{project.reference?.review_level?`Review status: ${project.reference.review_level.replace(/_/g,' ')}. Not a safety certification or CESD endorsement.`:'Verification status unavailable for this older saved project.'}</Text>
       <PhotoCredits photos={project.reference?.photos}/>
     </View>:null}
@@ -106,6 +110,7 @@ export default function ProjectGuide({ project, onStep, onRestart, onDone, direc
       {project.safety_note ? <Text style={s.safetyText}>{project.safety_note}</Text> : null}
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
       <Button title="Done" onPress={onDone} disabled={busy} />
+      {renderFooter?.(busy)}
       <Button title="Review steps" secondary onPress={() => { setSummary(false); jump(0); }} disabled={busy} />
       <Button title="Do it again" secondary onPress={restart} disabled={busy} />
     </> : <>

@@ -16,13 +16,14 @@ function action(tree:Renderer.ReactTestRenderer,label:string){return tree.root.f
 async function press(tree:Renderer.ReactTestRenderer,label:string){await Renderer.act(async()=>action(tree,label).props.onPress());}
 beforeEach(()=>jest.clearAllMocks());
 
-test('a grouped photo entry shows the item count and deletes the whole scan only after confirmation',async()=>{
+test('a grouped photo entry shows the recognized name and item count and deletes the whole scan only after confirmation',async()=>{
   const alert=jest.spyOn(Alert,'alert').mockImplementation(()=>undefined);
   (getCurrentUser as jest.Mock).mockResolvedValue({id:1,role:'regular'});
-  (listPredictions as jest.Mock).mockResolvedValue([{...record(30),title:'Photo scan',scene_id:6,item_count:14,original_image_url:'/original-6.jpg'}]);
+  (listPredictions as jest.Mock).mockResolvedValue([{...record(30),title:'Paper scrap',scene_id:6,item_count:14,original_image_url:'/original-6.jpg'}]);
   let tree!:Renderer.ReactTestRenderer;
   await Renderer.act(()=>{tree=Renderer.create(<App/>);});
   await Renderer.act(async()=>tree.root.find(node=>typeof node.type==='function' && node.type.name==='MainShell').props.navigate('history'));
+  expect(action(tree,'Open saved scan: Paper scrap')).toBeDefined();
   expect(JSON.stringify(tree.toJSON())).toContain('14 detected items');
   expect(tree.root.findAllByProps({accessibilityLabel:'Photo preview for scan 30'})[0].props.source.uri).toContain('/original-6.jpg');
   await press(tree,'Delete saved scan 30');
@@ -34,6 +35,22 @@ test('a grouped photo entry shows the item count and deletes the whole scan only
   await Renderer.act(()=>tree.unmount());alert.mockRestore();
 });
 
+test('My scans explains scope and handling flags beside the saved item names',async()=>{
+  (getCurrentUser as jest.Mock).mockResolvedValue({id:1,role:'regular'});
+  (listPredictions as jest.Mock).mockResolvedValue([
+    {...record(31),title:'Metal can',history_flag:'out_of_scope'},
+    {...record(32),title:'Glass bottle',history_flag:'special_handling'},
+    {...record(33),title:'Unidentified item',history_flag:'needs_review'},
+  ]);
+  let tree!:Renderer.ReactTestRenderer;
+  await Renderer.act(()=>{tree=Renderer.create(<App/>);});
+  await Renderer.act(async()=>tree.root.find(node=>typeof node.type==='function' && node.type.name==='MainShell').props.navigate('history'));
+  expect(action(tree,'Open saved scan: Metal can. Outside the 7 upcycling categories')).toBeDefined();
+  expect(action(tree,'Open saved scan: Glass bottle. Needs special handling')).toBeDefined();
+  expect(action(tree,'Open saved scan: Unidentified item. Material needs review')).toBeDefined();
+  await Renderer.act(()=>tree.unmount());
+});
+
 test('each legacy history row opens its own ID, photo and saved result; Back restores history',async()=>{
   (getCurrentUser as jest.Mock).mockResolvedValue({id:1,role:'regular'});
   (listPredictions as jest.Mock).mockResolvedValue([record(11),record(22)]);
@@ -42,13 +59,14 @@ test('each legacy history row opens its own ID, photo and saved result; Back res
   await Renderer.act(()=>{tree=Renderer.create(<App/>);});
   const shell=tree.root.find(node=>typeof node.type==='function' && node.type.name==='MainShell');
   await Renderer.act(async()=>shell.props.navigate('history'));
+  expect(JSON.stringify(tree.toJSON())).not.toContain('81%');
   expect(tree.root.findAllByProps({accessibilityLabel:'Photo preview for scan 11'})[0].props.source.uri).toContain('/saved-11.jpg');
   expect(tree.root.findAllByProps({accessibilityLabel:'Photo preview for scan 22'})[0].props.source.uri).toContain('/saved-22.jpg');
-  await press(tree,'Open saved scan 11');
+  await press(tree,'Open saved scan: Saved paper 11');
   expect(getSavedScan).toHaveBeenLastCalledWith(11);
   expect(tree.root.findAllByProps({accessibilityLabel:'Original scanned photo'})[0].props.source.uri).toContain('/saved-11.jpg');
   await press(tree,'Back to scan history');
-  await press(tree,'Open saved scan 22');
+  await press(tree,'Open saved scan: Saved paper 22');
   expect(getSavedScan).toHaveBeenLastCalledWith(22);
   expect(tree.root.findAllByProps({accessibilityLabel:'Original scanned photo'})[0].props.source.uri).toContain('/saved-22.jpg');
   await press(tree,'Expand saved item details');
@@ -66,7 +84,7 @@ test('history handles missing preview files and no-photo assessments without blo
   expect(JSON.stringify(tree.toJSON())).toContain('No photo · manual assessment');
   await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Photo preview for scan 11'})[0].props.onError());
   expect(JSON.stringify(tree.toJSON())).toContain('Photo unavailable · tap to view saved results');
-  await press(tree,'Open saved scan 11');
+  await press(tree,'Open saved scan: Saved paper 11');
   expect(getSavedScan).toHaveBeenCalledWith(11);
   await Renderer.act(()=>tree.unmount());
 });

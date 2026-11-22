@@ -40,6 +40,7 @@ import {
   listSavedPredictions,
   setProjectStep,
   restartProject,
+  deleteProject,
   startProject,
   type ApiUser,
   type MaterialGuide,
@@ -52,27 +53,22 @@ import SettingsPage from './SettingsPage';
 import useProfileSettingsNavigation from './useProfileSettingsNavigation';
 import useContentRefresh from './useContentRefresh';
 import UpcyclingHub from './UpcyclingHub';
+import {ScreenTransition} from './motion';
 import IdeaDetails, { ideaStatus } from './IdeaDetails';
 import TutorialPhoto from './TutorialPhoto';
-import {photoFirstRecommendations} from './recommendationOrder';
+import {isPhotoLibraryIdea,photoFirstRecommendations} from './recommendationOrder';
 import { useSuccessAlert } from './SuccessAlertDialog';
 import BarangayPickerModal from './BarangayPickerModal';
 import useBarangayEditor from './useBarangayEditor';
 import { savedIdeas, type Idea } from './projectData';
+import {SCAN_MATERIAL_ICONS, SCAN_MATERIAL_NAMES} from './detectionPresentation';
+import SwipeCards from './SwipeCards';
+import {Action} from './UpcyclingUI';
 
 export type MainRoute = 'home' | 'learn' | 'camera' | 'assessment' | 'waste' | 'profile' | 'calendar' | 'ideas' | 'projects' | 'projects-completed' | 'saved' | 'settings' | 'history';
 type TabRoute = 'home' | 'learn' | 'camera' | 'waste' | 'profile';
 type Navigate = (route: MainRoute) => void;
 
-const WASTE_CATEGORY_ICONS: Record<string, number> = {
-  pete_bottles: require('./assets/icons/pete-bottles.png'),
-  hdpe_containers: require('./assets/icons/hdpe-containers.png'),
-  cardboard: require('./assets/icons/cardboard.png'),
-  paper: require('./assets/icons/paper.png'),
-  fabric_scraps: require('./assets/icons/fabric-scraps.png'),
-  coconut_shells: require('./assets/icons/coconut-shells.png'),
-  dry_untreated_wood_scraps: require('./assets/icons/dry-wood-scraps.png'),
-};
 const SNAPTURE_CAMERA_LOGO = require('./assets/icons/camera-badge.png');
 const COLORS = {
   green: '#176b45',
@@ -107,7 +103,7 @@ export function BottomNavigation({ active, navigate }: { active: TabRoute; navig
         accessibilityLabel={label}
         accessibilityState={{ selected }}
         onPress={() => navigate(key)}
-        style={styles.tab}
+        style={({pressed}) => [styles.tab, pressed && styles.tabPressed]}
       >
         {key === 'camera'
           ? <View style={styles.cameraTab}><Image source={SNAPTURE_CAMERA_LOGO} resizeMode="contain" style={styles.cameraTabLogo} /></View>
@@ -147,12 +143,16 @@ function flattenIdeas(guides: MaterialGuide[]) {
   return [...new Map(all.map(idea=>[`${idea.guideLabel}:${idea.id}`,idea])).values()];
 }
 
-function IdeaCard({ idea, onPress, compact = false }: { idea: Idea; onPress: () => void; compact?: boolean }) {
-  return <Pressable style={[styles.ideaCard, compact && styles.ideaCardCompact]} onPress={onPress}>
-    {idea.photos?.finished.url?<TutorialPhoto photo={idea.photos.finished} label={`${idea.title}: finished-product reference`} compact/>:<View style={styles.ideaArtwork}><Lightbulb size={31} color={COLORS.green} strokeWidth={1.7} /></View>}
-    <View style={styles.ideaCopy}><Text style={styles.ideaMaterial}>{idea.material}</Text><Text style={styles.ideaTitle} numberOfLines={2}>{idea.title}</Text><Text style={styles.ideaSummary} numberOfLines={compact ? 2 : 3}>{idea.summary}</Text></View>
-    <View style={styles.ideaFoot}><Text style={styles.ideaFootText}>{ideaStatus(idea)}</Text><ChevronRight size={17} color={COLORS.green} /></View>
-  </Pressable>;
+function IdeaCard({ idea, onPress }: { idea: Idea; onPress: () => void }) {
+  return <View style={styles.ideaCard}>
+    <TutorialPhoto photo={idea.photos?.finished} label={`${idea.title}: finished-product reference`}/>
+    <View style={styles.ideaCopy}><Text style={styles.ideaMaterial}>{idea.material}</Text><Text style={styles.ideaTitle} numberOfLines={2}>{idea.title}</Text><Text style={styles.ideaSummary} numberOfLines={3}>{idea.summary}</Text></View>
+    <Text style={styles.ideaStatus}>{ideaStatus(idea)}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Preview ${idea.title}`} onPress={onPress}
+      style={({pressed}) => [styles.ideaPreview, pressed && styles.ideaPreviewPressed]}>
+      <Text style={styles.ideaPreviewText}>Preview project</Text><ChevronRight size={20} color={COLORS.green}/>
+    </Pressable>
+  </View>;
 }
 
 export function MainExperience({ screen, navigate: navigateRoute, user, onUserChange, onCategory, onLogout }: {
@@ -174,6 +174,10 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
   const [savedLoading, setSavedLoading] = useState(true);
   const [savedError, setSavedError] = useState('');
   const [projects, setProjects] = useState<UserProject[]>([]);
+  const removeProject = async (id:number) => {
+    await deleteProject(id);
+    setProjects(current=>current.filter(project=>project.id!==id));
+  };
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState('');
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
@@ -196,7 +200,7 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
   const loadRecords = useCallback(() => {
     setRecordsLoading(true);
     setRecordsError('');
-    getPredictionOverview().then((response) => { setScanCount(response.total_count); }).catch((error) => setRecordsError(error instanceof Error ? error.message : 'Unable to load scans.')).finally(() => setRecordsLoading(false));
+    getPredictionOverview('count').then((response) => { setScanCount(response.total_count); }).catch((error) => setRecordsError(error instanceof Error ? error.message : 'Unable to load scans.')).finally(() => setRecordsLoading(false));
   }, []);
   const loadSaved = useCallback(() => {
     setSavedLoading(true); setSavedError('');
@@ -206,13 +210,9 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
     setProjectsLoading(true); setProjectsError('');
     listProjects().then(setProjects).catch((error) => setProjectsError(error instanceof Error ? error.message : 'Unable to load projects.')).finally(() => setProjectsLoading(false));
   }, []);
-  useEffect(() => { loadGuides(); loadRecords(); loadSaved(); loadProjects(); }, [loadGuides, loadRecords, loadSaved, loadProjects]);
   useEffect(() => {
-    if (contentRevision > 0) { loadGuides(); loadRecords(); loadSaved(); loadProjects(); }
+    loadGuides(); loadRecords(); loadSaved(); loadProjects();
   }, [contentRevision, loadGuides, loadRecords, loadSaved, loadProjects]);
-  useEffect(() => {
-    if (screen === 'waste' || screen === 'ideas' || screen === 'learn') loadGuides();
-  }, [screen, loadGuides]);
   const ideas = useMemo(() => flattenIdeas(guides), [guides]);
   const saved = useMemo(() => savedIdeas(savedRecords, ideas), [savedRecords, ideas]);
   const tab: TabRoute = ['learn','ideas'].includes(backgroundScreen) ? 'learn' : backgroundScreen === 'waste' ? 'waste' : ['profile', 'settings', 'history'].includes(backgroundScreen) ? 'profile' : 'home';
@@ -233,6 +233,7 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
   };
 
   return <View style={styles.appPage}>
+    <ScreenTransition screen={backgroundScreen} style={styles.tabContent}>
     {backgroundScreen === 'home' ? <HomePage user={user} projects={projects} projectsLoading={projectsLoading} projectsError={projectsError} savedCount={saved.length} savedLoading={savedLoading} savedError={savedError} scanCount={scanCount} recordsLoading={recordsLoading} recordsError={recordsError} navigate={navigate}/> : null}
     {screen === 'learn' ? <IdeasPage ideas={ideas} loading={guidesLoading} error={guidesError} retry={loadGuides} navigate={navigate} onOpen={setSelectedIdea}/> : null}
     {screen === 'waste' ? <WastePage guides={guides} loading={guidesLoading} error={guidesError} retry={loadGuides} onCategory={onCategory} /> : null}
@@ -240,10 +241,18 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
     {screen === 'calendar' ? <CalendarPage user={user} navigate={navigate} /> : null}
     {screen === 'ideas' ? <IdeasPage ideas={ideas} loading={guidesLoading} error={guidesError} retry={loadGuides} navigate={navigate} onOpen={setSelectedIdea} /> : null}
     {screen === 'settings' ? <SettingsPage user={user} onUserChange={onUserChange} onBack={closeProfileSettings} backLabel={backLabel} onLogout={onLogout} /> : null}
+    </ScreenTransition>
     <BottomNavigation active={tab} navigate={navigate} />
-    {screen === 'projects' || screen === 'projects-completed' || screen === 'saved' ? <ProjectPanels section={screen==='saved'?'saved':'projects'} initialFilter={screen==='projects-completed'?'completed':'all'} projects={projects} projectsLoading={projectsLoading} projectsError={projectsError} saved={saved} savedLoading={savedLoading} savedError={savedError} onClose={() => navigate(projectOrigin)} onStart={startSavedProject} onStep={updateStep} onRestart={restartSavedProject} onProjectChange={(updated,replacedId)=>setProjects(current=>[updated,...current.filter(project=>project.id!==replacedId && project.id!==updated.id)])} onShowProjects={() => navigate('projects-completed')} /> : null}
+    {screen === 'projects' || screen === 'projects-completed' || screen === 'saved' ? <ProjectPanels section={screen==='saved'?'saved':'projects'} initialFilter={screen==='projects-completed'?'completed':'all'} projects={projects} projectsLoading={projectsLoading} projectsError={projectsError} saved={saved} savedLoading={savedLoading} savedError={savedError} onClose={() => navigate(projectOrigin)} onStart={startSavedProject} onStep={updateStep} onRestart={restartSavedProject} onRemove={removeProject} onProjectChange={(updated,replacedId)=>setProjects(current=>[updated,...current.filter(project=>project.id!==replacedId && project.id!==updated.id)])} onShowProjects={() => navigate('projects-completed')} /> : null}
     <Modal visible={selectedIdea !== null} animationType="slide" transparent onRequestClose={() => setSelectedIdea(null)}>
-      <View style={styles.modalShade}><View style={styles.ideaModal}><BackHeader title="Project idea" onBack={() => setSelectedIdea(null)} />{selectedIdea ? <ScrollView showsVerticalScrollIndicator={false}><IdeaDetails idea={selectedIdea}/></ScrollView> : null}</View></View>
+      <View style={styles.modalShade}>
+        <View style={styles.ideaModal}>
+          <BackHeader title="Project idea" onBack={() => setSelectedIdea(null)} />
+          {selectedIdea && <ScrollView key={selectedIdea.id} testID="idea-preview-guide" scrollsChildToFocus={false} showsVerticalScrollIndicator={false}>
+            <IdeaDetails idea={selectedIdea} />
+          </ScrollView>}
+        </View>
+      </View>
     </Modal>
   </View>;
 }
@@ -305,8 +314,25 @@ function HomePage({ user, projects, projectsLoading, projectsError, savedCount, 
 }
 
 function WastePage({ guides, loading, error, retry, onCategory }: { guides: MaterialGuide[]; loading: boolean; error: string; retry: () => void; onCategory: (label: string) => void }) {
-  const visible = guides;
-  return <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"><BrandHeader /><PageIntro title="Waste materials" subtitle="Explore materials currently supported by SNAPTURE." /><Pressable accessibilityRole="button" onPress={retry}><Text style={styles.miniLinkText}>Refresh materials</Text></Pressable>{error ? <Text style={styles.errorText}>{error}</Text> : null}{loading && !guides.length ? <EmptyCard icon={Recycle} title="Loading materials…" body="Fetching the supported material guide." /> : null}{!loading && !guides.length ? <EmptyCard icon={Recycle} title="Materials unavailable" body="Connect to the backend to load the current supported categories." action="Try again" onAction={retry} /> : null}<View style={styles.wasteGrid}>{visible.map((guide, index) => { const categoryIcon = WASTE_CATEGORY_ICONS[guide.label]; return <Pressable key={guide.label} style={styles.wasteCard} onPress={() => onCategory(guide.label)}><View style={[styles.wasteArtwork, { backgroundColor: ['#e8f4ec', '#e8f3fa', '#fff3e5', '#f1ecfa'][index % 4] }]}>{categoryIcon ? <Image source={categoryIcon} resizeMode="contain" style={styles.wasteArtworkImage} /> : <Recycle size={29} color={COLORS.green} strokeWidth={1.7} />}</View><Text style={styles.wasteTitle}>{guide.short_title || guide.title}</Text><Text style={styles.wasteSub} numberOfLines={2}>{guide.description}</Text><View style={styles.wasteFoot}><Text style={styles.wasteFootText}>Open guide</Text><ChevronRight size={16} color={COLORS.green} /></View></Pressable>; })}</View>{guides.length > 0 && visible.length === 0 ? <EmptyCard icon={Search} title="No match found" body="Try another supported material name." /> : null}</ScrollView>;
+  return <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <BrandHeader />
+    <PageIntro title="Waste materials" subtitle={guides.length>1?'Swipe left to browse the material guides.':'Explore materials currently supported by SNAPTURE.'} />
+    {error?<Text style={styles.errorText}>{error}</Text>:null}
+    {loading && !guides.length?<EmptyCard icon={Recycle} title="Loading materials…" body="Fetching the supported material guide." />:null}
+    {!loading && !guides.length?<EmptyCard icon={Recycle} title="Materials unavailable" body="Connect to the backend to load the current supported categories." action="Try again" onAction={retry} />:null}
+    {guides.length?<SwipeCards name="material guide" cards={guides.map((guide,index)=>({key:guide.label,render:(nearby)=>{
+      const icon=SCAN_MATERIAL_ICONS[guide.label];
+      const title=SCAN_MATERIAL_NAMES[guide.label] || guide.short_title || guide.title;
+      return <>
+        <View style={[styles.wasteArtwork,{backgroundColor:['#e8f4ec','#e8f3fa','#fff3e5','#f1ecfa'][index%4]}]}>
+          {nearby && (icon?<Image source={icon} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={styles.wasteArtworkImage}/>:<Recycle size={42} color={COLORS.green}/>)}
+        </View>
+        <Text accessibilityRole="header" style={styles.wasteTitle}>{title}</Text>
+        <Text style={styles.wasteSub}>{guide.examples?.slice(0,2).join(' · ') || guide.description}</Text>
+        <Action title={`Open guide for ${title}`} label="Open guide" onPress={()=>onCategory(guide.label)}/>
+      </>;
+    }}))}/>:null}
+  </ScrollView>;
 }
 
 function CalendarPage({ user, navigate }: { user: ApiUser | null; navigate: Navigate }) {
@@ -335,20 +361,39 @@ function CalendarPage({ user, navigate }: { user: ApiUser | null; navigate: Navi
   return <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}><BackHeader title="Collection schedule" onBack={() => navigate('home')} /><PageIntro title="Barangay calendar" subtitle="Collection schedules published for your selected barangay." /><View style={styles.noticeCard}><MapPin size={19} color={COLORS.green} /><Text style={styles.noticeText}>{user?.barangay ? `Selected barangay: ${user.barangay}` : 'No barangay selected yet. Set one in Profile.'}</Text></View><Pressable accessibilityRole="button" onPress={refresh}><Text style={styles.miniLinkText}>Refresh schedules</Text></Pressable><View style={styles.calendarCard}><View style={styles.calendarHeader}><Pressable onPress={() => changeMonth(-1)} accessibilityLabel="Previous month" style={styles.monthButton}><ChevronLeft size={22} color={COLORS.green} /></Pressable><Text style={styles.calendarMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text><Pressable onPress={() => changeMonth(1)} accessibilityLabel="Next month" style={styles.monthButton}><ChevronRight size={22} color={COLORS.green} /></Pressable></View><View style={styles.calendarGrid}>{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((label, index) => <Text key={`${label}-${index}`} style={styles.weekday}>{label}</Text>)}{cells.map((day, index) => <Pressable key={index} disabled={!day} onPress={() => day && setSelectedDay(day)} style={[styles.calendarCell, day === selectedDay && styles.calendarCellSelected]}><Text style={[styles.calendarDay, day === selectedDay && styles.calendarDaySelected]}>{day || ''}</Text></Pressable>)}</View></View><SectionHeading title={new Date(year, monthIndex, selectedDay).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} />{entries.length ? entries.map((entry) => <View key={entry.id || `${entry.date}-${entry.title}-${entry.description}`} style={styles.scheduleEntry}><Text style={styles.scheduleTitle}>{entry.title}</Text><Text style={styles.mutedSmall}>{entry.barangay} · {entry.status}</Text>{entry.description ? <Text style={styles.emptyBody}>{entry.description}</Text> : null}</View>) : <EmptyCard icon={CalendarDays} title={loading ? 'Loading schedules...' : 'No published schedule available'} body={user?.barangay ? 'No schedule for this date. Try another date or refresh.' : 'Select your barangay in Profile to see collection schedules.'} />}</ScrollView>;
 }
 
+const ideaCategories = [
+  ['pete_bottles', 'PETE bottles'],
+  ['hdpe_containers', 'HDPE containers'],
+  ['cardboard', 'Cardboard'],
+  ['paper', 'Paper'],
+  ['fabric_scraps', 'Fabric'],
+  ['coconut_shells', 'Coconut shell'],
+  ['dry_untreated_wood_scraps', 'Untreated wood scrap'],
+];
+
 function IdeasPage({ ideas, loading, error, retry, navigate, onOpen }: { ideas: Idea[]; loading: boolean; error: string; retry: () => void; navigate: Navigate; onOpen: (idea: Idea) => void }) {
   const [filter,setFilter]=useState('all');
   const [query,setQuery]=useState('');
-  const materials=[...new Map(ideas.map(idea=>[idea.guideLabel,idea.material])).entries()];
-  const visible=ideas.filter(idea=>(filter==='all'||idea.guideLabel===filter) && `${idea.title} ${idea.material} ${idea.summary}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const photoIdeas=useMemo(()=>ideas.filter(isPhotoLibraryIdea),[ideas]);
+  const availableMaterials=new Map(photoIdeas.map(idea=>[idea.guideLabel,idea.material]));
+  const materials=ideaCategories.filter(([key])=>availableMaterials.has(key));
+  const labels=new Map(ideaCategories.map(([key,label])=>[key,label]));
+  for(const [key,label] of availableMaterials){
+    if(!labels.has(key))materials.push([key,label]);
+  }
+  const activeFilter=materials.some(([key])=>key===filter)?filter:'all';
+  const visible=photoIdeas.filter(idea=>(activeFilter==='all'||idea.guideLabel===activeFilter) && `${idea.title} ${idea.material} ${idea.summary}`.toLowerCase().includes(query.trim().toLowerCase()));
   return <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
     <BrandHeader/>
-    <PageIntro title="Upcycling Ideas" subtitle="Explore all upcycling ideas by material. Check your item before starting."/>
+    <PageIntro title="Upcycling Ideas" subtitle="Browse projects with step-by-step photos."/>
     <SearchField value={query} onChange={setQuery} placeholder="Search projects or materials"/>
     {error?<Text style={styles.errorText}>{error}</Text>:null}
-    <View style={styles.ideaFilters}>{[['all','All materials'],...materials].map(([key,title])=><Pressable key={key} accessibilityRole="button" accessibilityLabel={`Filter ideas: ${title}`} accessibilityState={{selected:filter===key}} onPress={()=>setFilter(key)} style={[styles.ideaFilter,filter===key && styles.ideaFilterSelected]}><Text style={styles.ideaFilterText}>{title}</Text></Pressable>)}</View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.ideaFilterScroll} contentContainerStyle={styles.ideaFilters}>
+      {[['all','All materials'],...materials].map(([key,title])=><Pressable key={key} accessibilityRole="button" accessibilityLabel={`Filter ideas: ${title}`} accessibilityState={{selected:activeFilter===key}} onPress={()=>setFilter(key)} style={[styles.ideaFilter,activeFilter===key && styles.ideaFilterSelected]}><Text style={styles.ideaFilterText}>{title}</Text></Pressable>)}
+    </ScrollView>
     <Pressable accessibilityRole="button" onPress={retry} style={{alignSelf:'flex-start',minHeight:44,justifyContent:'center',marginBottom:8}}><Text style={styles.miniLinkText}>Refresh ideas</Text></Pressable>
     {visible.map(idea=><IdeaCard key={`${idea.guideLabel}-${idea.id}`} idea={idea} onPress={()=>onOpen(idea)}/>)}
-    {!visible.length?<EmptyCard icon={Lightbulb} title={loading?'Loading ideas…':'No published ideas available'} body="Ideas and their review status appear when the material library is available." action={!loading?'Try again':undefined} onAction={retry}/>:null}
+    {!visible.length?<EmptyCard icon={Lightbulb} title={loading?'Loading ideas…':photoIdeas.length?'No matching projects':'No photo guides available'} body={photoIdeas.length?'Try a different search or material.':'Photo guides appear here when available.'} action={!loading && !photoIdeas.length?'Try again':undefined} onAction={retry}/>:null}
   </ScrollView>;
 }
 
@@ -400,8 +445,9 @@ function ProfilePage({ user, scanCount, recordsLoading, recordsError, savedCount
 }
 
 const styles = StyleSheet.create({
-  ideaFilters:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14},ideaFilter:{minHeight:38,paddingHorizontal:10,paddingVertical:8,borderWidth:1,borderColor:COLORS.line,borderRadius:20,justifyContent:'center'},ideaFilterSelected:{backgroundColor:COLORS.mint,borderColor:COLORS.green},ideaFilterText:{fontSize:12,lineHeight:18,color:COLORS.green,fontWeight:'700'},
+  ideaFilterScroll:{flexGrow:0,marginBottom:8},ideaFilters:{gap:6,paddingRight:4},ideaFilter:{minHeight:44,paddingHorizontal:10,paddingVertical:6,borderWidth:1,borderColor:COLORS.line,borderRadius:12,justifyContent:'center'},ideaFilterSelected:{backgroundColor:COLORS.mint,borderColor:COLORS.green},ideaFilterText:{fontSize:12,lineHeight:18,color:COLORS.green,fontWeight:'700',textAlign:'center'},
   appPage: { flex: 1, backgroundColor: COLORS.pale },
+  tabContent: { flex: 1 },
   barangaySelector: { borderWidth: 1, borderColor: COLORS.line, borderRadius: 12, minHeight: 45, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   scrollContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 116 },
   brandHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 46, marginBottom: 22 },
@@ -445,14 +491,14 @@ const styles = StyleSheet.create({
   sectionAction: { color: COLORS.green, fontSize: 11, fontWeight: '800' },
   horizontalIdeas: { gap: 12, paddingRight: 20 },
   ideaCard: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 19, overflow: 'hidden', marginBottom: 11 },
-  ideaCardCompact: { width: 192, marginBottom: 0 },
-  ideaArtwork: { height: 84, backgroundColor: '#e4f2e7', alignItems: 'center', justifyContent: 'center' },
   ideaCopy: { paddingHorizontal: 13, paddingTop: 11 },
   ideaMaterial: { color: COLORS.green, fontSize: 10, fontWeight: '800' },
   ideaTitle: { color: COLORS.text, fontSize: 14, fontWeight: '900', marginTop: 4 },
   ideaSummary: { color: COLORS.muted, fontSize: 11, lineHeight: 15, marginTop: 5 },
-  ideaFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, paddingVertical: 10 },
-  ideaFootText: { color: COLORS.muted, fontSize: 10 },
+  ideaPreviewPressed: { opacity: .8 },
+  ideaStatus: { color: COLORS.muted, fontSize: 11, marginHorizontal: 13, marginTop: 8 },
+  ideaPreview: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, margin: 13, borderRadius: 12, backgroundColor: COLORS.mint },
+  ideaPreviewText: { color: COLORS.green, fontSize: 15, fontWeight: '800', flexShrink: 1 },
   recentCard: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 18, padding: 12, flexDirection: 'row', alignItems: 'center' },
   recentCopy: { flex: 1, marginHorizontal: 12 },
   recentTitle: { color: COLORS.text, fontSize: 13, fontWeight: '900' },
@@ -480,14 +526,10 @@ const styles = StyleSheet.create({
   guidanceBody: { color: COLORS.text, fontSize: 13, lineHeight: 20, marginTop: 8 },
   fullButton: { minHeight: 48, borderRadius: 14, backgroundColor: COLORS.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 15, marginTop: 18 },
   fullButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '900' },
-  wasteGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 4 },
-  wasteCard: { width: '48.5%', backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1, borderRadius: 18, overflow: 'hidden', marginBottom: 12, minHeight: 195 },
-  wasteArtwork: { height: 77, alignItems: 'center', justifyContent: 'center' },
-  wasteArtworkImage: { width: 58, height: 58 },
-  wasteTitle: { color: COLORS.text, fontSize: 12, fontWeight: '900', marginHorizontal: 12, marginTop: 10 },
-  wasteSub: { color: COLORS.muted, fontSize: 10, lineHeight: 14, marginHorizontal: 12, marginTop: 4, flex: 1 },
-  wasteFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, marginVertical: 9 },
-  wasteFootText: { color: COLORS.green, fontSize: 10, fontWeight: '800' },
+  wasteArtwork: { height: 170, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  wasteArtworkImage: { width: 115, height: 115 },
+  wasteTitle: { color: COLORS.text, fontSize: 22, lineHeight: 28, fontWeight: '800', marginTop: 12 },
+  wasteSub: { color: '#4d6454', fontSize: 15, lineHeight: 22, marginTop: 4, marginBottom: 12, flex: 1 },
   errorText: { color: '#a12622', fontSize: 12, lineHeight: 18, marginVertical: 10 },
   backHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 23 },
   backButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
@@ -527,13 +569,14 @@ const styles = StyleSheet.create({
   logoutText: { color: '#a73c30', fontSize: 13, fontWeight: '800' },
   savedIdeaRow: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 15, padding: 12, flexDirection: 'row', alignItems: 'center', marginBottom: 9 },
   modalShade: { flex: 1, backgroundColor: '#07170baa', justifyContent: 'flex-end' },
-  ideaModal: { backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '83%' },
+  ideaModal: { backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, height: '83%' },
   detailLabel: { color: COLORS.text, fontSize: 15, fontWeight: '900', marginTop: 17, marginBottom: 6 },
   detailText: { color: COLORS.text, fontSize: 12, lineHeight: 19, marginBottom: 5 },
   detailWarning: { color: '#895c1d', backgroundColor: COLORS.amber, borderRadius: 11, padding: 10, fontSize: 11, lineHeight: 17, marginTop: 14 },
   placeholderNote: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginVertical: 18 },
   bottomNav: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 73, backgroundColor: COLORS.white, borderTopColor: COLORS.line, borderTopWidth: 1, flexDirection: 'row', elevation: 12, zIndex: 20 },
   tab: { flex: 1, minHeight: 65, alignItems: 'center', justifyContent: 'center', paddingTop: 6 },
+  tabPressed: { opacity: 0.7 },
   tabLabel: { color: COLORS.muted, fontSize: 10, textAlign:'center', fontWeight: '700', marginTop: 4 },
   tabLabelActive: { color: COLORS.green, fontWeight: '900' },
   cameraTab: { width: 70, height: 70, borderRadius: 35, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', marginTop: -27, elevation: 5 },

@@ -13,6 +13,7 @@ import {
   type RecommendationResponse,
 } from './api';
 import ScanUpcyclingIdeas from './ScanUpcyclingIdeas';
+import MaterialIdeaReferences from './MaterialIdeaReferences';
 import { screeningInputKey } from './ScreeningOutcome';
 
 // Reuse this explicit intent across guide/back remounts; retries use a new attempt.
@@ -178,6 +179,8 @@ export default function UpcyclingRecommendations({
           }}
         />
       ) : null}
+      <MaterialIdeaReferences heading="Photo guides for this material" ideas={response?.reference_tutorials || []}
+        material={prediction.assessment?.material.title || prediction.title} label={prediction.decision}/>
     </ScrollView>
   );
 }

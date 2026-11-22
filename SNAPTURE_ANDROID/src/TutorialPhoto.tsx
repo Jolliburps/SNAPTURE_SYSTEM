@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {ActivityIndicator, Image, Linking, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Image, StyleSheet, View} from 'react-native';
 import Text from './PublicText';
 import {publicFileUrl, type TutorialPhoto as Photo, type TutorialPhotos} from './api';
 
@@ -22,13 +22,8 @@ export default function TutorialPhoto({photo,label,compact=false}:{photo?:Photo;
 }
 
 export function PhotoCredits({photos}:{photos?:TutorialPhotos}) {
-  const [linkError,setLinkError]=useState(false);
-  if(!photos)return null;
-  return <View>
-    <Text selectable style={s.note}>Photo reference: {photos.credit}. {photos.photo_rights}.</Text>
-    <Text selectable accessibilityRole="link" style={s.note} onPress={()=>{Linking.openURL(photos.source_url).catch(()=>setLinkError(true));}}>{photos.source_url}</Text>
-    {linkError?<Text style={s.note}>Unable to open the source. You can copy the link above.</Text>:null}
-  </View>;
+  const credit=photos?.credit?.trim();
+  return credit?<Text selectable style={s.note}>Credit: {credit}</Text>:null;
 }
 
 const s=StyleSheet.create({image:{width:'100%',height:200,marginVertical:10},thumbnail:{width:'100%',height:84},note:{fontSize:14,lineHeight:22,color:'#57645d',marginVertical:8}});

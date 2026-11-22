@@ -20,7 +20,7 @@ export default function UpcyclingIdeaChoices({material,ideas,onChoose,selectedId
       const label=selected?'Current idea':busyId===idea.id?'Saving...':changing && idea.existing_project_id?(idea.existing_project_status==='completed'?'View completed project':'Continue saved project'):`Choose task: ${idea.title}`;
       return <View key={idea.id} style={s.card}>
         <Text style={s.title}>{idea.title}</Text><Text style={s.body}>{idea.summary}</Text>
-        <Text style={s.note}>{idea.basis==='educational_catalog'?'Educational catalog suggestion; not expert approval.':idea.review?.review_level==='expert_reviewed'?'Expert-reviewed project. Your reported details still need to fit this project.':'Project guidance; check its source and suitability.'}</Text>
+        <Text style={s.note}>{idea.basis==='educational_catalog'?'Educational catalog suggestion; not expert approval.':idea.review?.review_level==='expert_reviewed'?'Expert-reviewed project. Your reported details still need to fit this project.':'Check whether your item meets the project requirements.'}</Text>
         <TutorialPhoto photo={idea.photos?.finished} label={`${idea.title}: finished-product reference`}/>
         <PhotoCredits photos={idea.photos}/>
         {changing && idea.existing_project_id && !selected?<Text style={s.note}>Already saved for this item. Its progress will be kept.</Text>:null}

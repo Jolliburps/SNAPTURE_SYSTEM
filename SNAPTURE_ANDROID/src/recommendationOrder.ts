@@ -1,4 +1,12 @@
-import type {Recommendation} from './api';
+import type {IdeaReference, Recommendation} from './api';
+
+export function isPhotoLibraryIdea(idea: Recommendation & Partial<Pick<IdeaReference, 'status'>>) {
+  const photos = idea.photos;
+  // Older catalogs included the pencil holder that requires sawing and drilling.
+  if (!photos?.finished.url || photos.source_id === 'WOOD-001' || idea.status === 'awaiting_review') return false;
+  const photographedSteps = new Set(photos.steps.filter(photo => photo.url).map(photo => photo.step_index));
+  return idea.steps.length > 0 && idea.steps.every((step, index) => step.trim() && photographedSteps.has(index));
+}
 
 /** Display priority only: never adds choices or changes the server's eligibility. */
 export function photoFirstRecommendations<T extends Recommendation>(ideas:readonly T[]):T[] {

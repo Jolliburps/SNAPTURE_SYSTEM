@@ -1,6 +1,6 @@
 import React from 'react';
 import Renderer from 'react-test-renderer';
-import {Image, Linking} from 'react-native';
+import {Image} from 'react-native';
 import TutorialPhoto, {PhotoCredits} from '../src/TutorialPhoto';
 import UpcyclingIdeaChoices from '../src/UpcyclingIdeaChoices';
 import IdeaDetails from '../src/IdeaDetails';
@@ -40,13 +40,11 @@ test('missing process images show a note and changing steps clears an earlier fa
   expect(tree.root.findByType(Image).props.source.uri).toContain('finished.jpg');
 });
 
-test('preview and details show the finished image, exact process mapping and original source',async()=>{
-  const open=jest.spyOn(Linking,'openURL').mockResolvedValue(undefined);
+test('preview and details show the finished image, exact process mapping and creator credit',async()=>{
   await Renderer.act(()=>{tree=Renderer.create(<UpcyclingIdeaChoices material="HDPE" ideas={[idea]}/>);});
   expect(tree.root.findByType(Image).props.source.uri).toContain('finished.jpg');
-  expect(JSON.stringify(tree.toJSON())).toContain(photos.photo_rights);
-  await Renderer.act(async()=>{tree.root.findAllByProps({accessibilityRole:'link'})[0].props.onPress();await Promise.resolve();});
-  expect(open).toHaveBeenCalledWith(photos.source_url);
+  expect(JSON.stringify(tree.toJSON())).toContain(photos.credit);
+  expect(tree.root.findAllByProps({accessibilityRole:'link'})).toHaveLength(0);
   await Renderer.act(()=>tree.update(<IdeaDetails idea={{...idea,material:'HDPE',guideLabel:'hdpe_containers'}}/>));
   expect(tree.root.findAllByType(Image)).toHaveLength(2);
   expect(JSON.stringify(tree.toJSON())).toContain('No dedicated process photo');
@@ -62,19 +60,19 @@ test('saved guide uses snapshot photos at zero-based indices and can save progre
   expect(JSON.stringify(tree.toJSON())).toContain('Smooth the edge.');
   await Renderer.act(async()=>{button('Mark as done').props.onPress();await Promise.resolve();});
   expect(onStep).toHaveBeenCalledWith(9,1,true);
-  await Renderer.act(()=>button('Project information and source').props.onPress());
+  await Renderer.act(()=>button('Project information').props.onPress());
   expect(tree.root.findByType(Image).props.source.uri).toContain('finished.jpg');
   expect(JSON.stringify(tree.toJSON())).toContain(photos.credit);
 });
 
-test('legacy guides and pending references remain text-only; source-open failures leave copyable links',async()=>{
+test('legacy guides and pending references remain text-only, and photo attribution shows creator credit',async()=>{
   await Renderer.act(()=>{tree=Renderer.create(<ProjectGuide project={{...project,reference:{}}} onStep={jest.fn()} onRestart={jest.fn()} onDone={jest.fn()}/>);});
   expect(tree.root.findAllByType(Image)).toHaveLength(0);
   expect(JSON.stringify(tree.toJSON())).toContain('Cut the scoop.');
   await Renderer.act(()=>tree.update(<IdeaDetails idea={{...idea,status:'awaiting_review',material:'HDPE',guideLabel:'hdpe_containers'}}/>));
   expect(tree.root.findAllByType(Image)).toHaveLength(0);
-  jest.spyOn(Linking,'openURL').mockRejectedValue(new Error('Offline'));
   await Renderer.act(()=>tree.update(<PhotoCredits photos={photos}/>));
-  await Renderer.act(async()=>{tree.root.findAllByProps({accessibilityRole:'link'})[0].props.onPress();await Promise.resolve();});
-  expect(JSON.stringify(tree.toJSON())).toContain('You can copy the link above');
+  expect(JSON.stringify(tree.toJSON())).toContain(photos.credit);
+  expect(JSON.stringify(tree.toJSON())).not.toContain(photos.source_url);
+  expect(tree.root.findAllByProps({accessibilityRole:'link'})).toHaveLength(0);
 });

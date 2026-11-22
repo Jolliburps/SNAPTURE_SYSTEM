@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import community_feed, views
 
 urlpatterns=[
     path('capabilities/',views.capabilities),
@@ -13,6 +13,10 @@ urlpatterns=[
     path('projects/<int:project_id>/steps/<int:step_index>/',views.step_photo),
     path('projects/<int:project_id>/final/',views.final_product),
     path('completions/',views.completions),path('community/',views.community),
+    path('completions/<int:completion_id>/community/',community_feed.submission),
+    path('community-feed/',community_feed.feed),
+    path('community-feed/<int:post_id>/',community_feed.post_detail),
+    path('community-feed/<int:post_id>/photos/<str:kind>/<int:photo_id>/',community_feed.post_photo),
     path('programs/<int:program_id>/submissions/',views.program_submissions),
     path('submissions/<int:submission_id>/',views.review_submission),
     path('media/<str:kind>/<int:pk>/',views.media),

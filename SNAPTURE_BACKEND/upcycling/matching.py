@@ -1,6 +1,7 @@
 """Progressive, per-project matching. Preliminary ideas are never clearance."""
 from copy import deepcopy,copy
 from core.recommendations import CATALOG
+from core.tutorial_media import catalog_photos
 from core.materials import SCOPE_LABELS
 from core.project_sizes import CATALOG_FIT, estimated_dimensions
 from .catalog_requirements import CATALOG_SOURCE, GUIDE_UPDATES
@@ -25,10 +26,8 @@ def apply_catalog_fit(spec, design):
 
 def catalog(record):
     ideas=deepcopy(CATALOG.get(record.decision,[]))
-    from core.tutorial_media import catalog_photos, PHOTOS
     for idea in ideas:
         idea['basis']='educational_catalog'
-        if idea['id'] in PHOTOS:idea['photos']=catalog_photos(idea['id'])
     from core.content import published_guidance
     for entry in published_guidance(record.decision,kinds=('project',)):
         if entry.review_level!='expert_reviewed' or not entry.reviewed_by_id:continue
@@ -103,6 +102,8 @@ def _suggestions(record,goal='',use_inventory=False):
         if requirement and requirement.source.startswith(CATALOG_SOURCE):
             idea.update(deepcopy(GUIDE_UPDATES.get(idea['id'], {})))
             idea['safety_note'] = ' '.join(spec.get('safety', []))
+            if idea['id'] == 'pete_planter':
+                idea['photos'] = catalog_photos('pete_planter')
         if not requirement and '_published_requirements' in idea:
             spec={'minimum_quantity':idea['_minimum_quantity'],'conditions':idea['_published_requirements'].get('condition',[])}
         reviewed_spec = spec
@@ -187,8 +188,13 @@ def _suggestions(record,goal='',use_inventory=False):
 
 
 def suggestions(record,goal='',use_inventory=False):
+    from core.home_tutorials import home_tutorials
     from .human_assisted import enabled as human_enabled, suggestions as human_suggestions
-    if human_enabled(record):return human_suggestions(record)
+    if human_enabled(record):
+        result = human_suggestions(record)
+        if result['items']:
+            result['reference_tutorials'] = home_tutorials(record.decision)
+        return result
     from .feedback import assessment_feedback
     result=_suggestions(record,goal,use_inventory)
     facts=facts_for(record)
@@ -210,4 +216,14 @@ def suggestions(record,goal='',use_inventory=False):
         if decision['code']=='for_disposal' or facts.get('material_scope_report')=='out_of_scope':
             result['items']=[]
             result['outcome']='no_suitable_project'
+    decision = result.get('verdict', {})
+    can_show_references = (
+        decision.get('code') == 'suitable'
+        or decision.get('required_input') == 'project_requirements'
+        or (decision.get('code') == 'no_suitable_project' and inspection_first(record)
+            and (((record.image_quality or {}).get('workflow') or {}).get('usable_quantity') or 0) > 0)
+        or (not decision and bool(result.get('items')) and not safety_block(record, facts))
+    )
+    if can_show_references and record.decision in SCOPE_LABELS and not result.get('material_suggestion'):
+        result['reference_tutorials'] = home_tutorials(record.decision)
     return result

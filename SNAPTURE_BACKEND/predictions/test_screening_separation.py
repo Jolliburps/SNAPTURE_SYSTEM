@@ -68,6 +68,7 @@ class ScreeningSeparationTests(TestCase):
                 with patch('core.scan_ideas.scan_ideas',side_effect=AssertionError('unsafe generation')):
                     response=self.post(body={'eligible':True})
                 self.assertEqual(response.status_code,409);self.assertEqual(response.json()['screening']['status'],status)
+                self.assertNotIn('reference_tutorials', response.json())
                 setattr(self.record,key,original)
         self.record.answers.pop('assessment_checked_at');self.record.save()
         self.assertEqual(self.post().status_code,409)
@@ -78,6 +79,9 @@ class ScreeningSeparationTests(TestCase):
         with patch('core.scan_ideas.scan_ideas',wraps=__import__('core.scan_ideas',fromlist=['scan_ideas']).scan_ideas) as generator:
             response=self.post();self.assertEqual(response.status_code,200);generator.assert_called_once()
         value=response.json();self.assertEqual(value['prediction_id'],self.record.id)
+        self.assertEqual({guide['photos']['source_id'] for guide in value['reference_tutorials']},
+                         {'PAPER-001', 'PAPER-002', 'PAPER-003', 'PAPER-004'})
+        self.assertTrue(all(not guide['can_start'] for guide in value['reference_tutorials']))
         choice=value['recommendations'][0];self.assertEqual(choice['basis'],'educational_catalog')
         result=self.client.post('/api/projects/',json.dumps({'prediction_id':self.record.id,'recommendation_id':choice['id']}),content_type='application/json',**self.auth)
         self.assertEqual(result.status_code,201,result.content)

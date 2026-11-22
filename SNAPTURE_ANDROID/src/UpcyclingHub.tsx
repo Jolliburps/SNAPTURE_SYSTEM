@@ -8,6 +8,7 @@ import FolderOpen from 'lucide-react-native/icons/folder-open';
 import SuitabilityProjects from './SuitabilityProjects';
 import {type Prediction} from './api';
 import {ProjectFlowContext} from './ProjectFlowContext';
+import CommunityFeed from './CommunityProjects';
 
 function ModalSurface({children}:{children:React.ReactNode}){
   return <SafeAreaProvider><SafeAreaView style={u.safeArea}>{children}</SafeAreaView></SafeAreaProvider>;
@@ -33,7 +34,8 @@ export default function UpcyclingHub(){
         <ScreenHeader onBack={()=>setOpen(false)} onRefresh={()=>run(load)} disabled={busy}/>
         <Hero eyebrow="Your upcycling space" title="Small steps. Useful things." subtitle="Keep what you can use. Celebrate what you've made."/>
         <View style={[u.row,{marginBottom:18,alignItems:'stretch'}]}><View style={u.stat}><Text style={u.count}>{lots.reduce((n,l)=>n+l.available,0)}</Text><Text style={u.small}>Items collected</Text></View><View style={u.stat}><Text style={u.count}>{completed.length}</Text><Text style={u.small}>Creations saved</Text></View></View>
-        <View style={u.hubTabs}>{['Collection','Ratings'].map(t=><View key={t} style={u.hubTab}><Chip title={t} selected={tab===t} disabled={busy} style={u.hubTabButton} onPress={()=>setTab(t)}/></View>)}</View>
+        <View style={u.hubTabs}>{['Collection','Community Feed','Ratings'].map(t=><View key={t} style={u.hubTab}><Chip title={t} selected={tab===t} disabled={busy} style={u.hubTabButton} onPress={()=>setTab(t)}/></View>)}</View>
+        {tab==='Community Feed'?<CommunityFeed/>:null}
         <View style={u.statusSlot}><Text accessibilityLiveRegion="polite" style={[u.small,{marginBottom:0}]}>{busy?'Loading…':' '}</Text></View>{error?<Text accessibilityRole="alert" style={u.error}>{error}</Text>:null}
         {tab==='Collection'?<><Text style={u.heading}>Ready for a second life</Text><Text style={u.small}>Add materials from a scan. Update your supply as you collect more.</Text>
           {!lots.length?<View style={u.empty}><FolderOpen size={34} color="#477052"/><Text style={u.heading}>Your next project starts here</Text><Text style={[u.body,{textAlign:'center'}]}>Scan an item, then add it to your collection to keep track of what you have.</Text></View>:null}

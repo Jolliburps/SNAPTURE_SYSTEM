@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react';
-import {BackHandler,Image,Keyboard,Modal,ScrollView,Text,View,type ScrollViewInstance} from 'react-native';
+import {ActivityIndicator,BackHandler,Image,Keyboard,Modal,Pressable,ScrollView,StyleSheet,Text,View,type ScrollViewInstance} from 'react-native';
 import Recycle from 'lucide-react-native/icons/recycle';
 import ShieldAlert from 'lucide-react-native/icons/shield-alert';
 import Camera from 'lucide-react-native/icons/camera';
@@ -10,17 +10,20 @@ import {SCAN_MATERIAL_ICONS,SCAN_MATERIAL_NAMES} from './detectionPresentation';
 import {GALLERY_FRAME} from './CaptureGuide';
 import {Action,Chip,Field,ScreenHeader,u} from './UpcyclingUI';
 import {MATERIAL_EXAMPLE_PHOTOS} from './MaterialConditionGuide';
+import MaterialHelp from './MaterialHelp';
+import Focus from 'lucide-react-native/icons/focus';
+import {ScreenTransition} from './motion';
+import SwipeCards from './SwipeCards';
 
 function MaterialScores({preview}:{preview:MaterialPreview|null}){
   const scores=preview?.crop_scores;
   if(!scores?.length)return null;
   return <View style={{marginTop:12}}>
-    <Text style={u.heading}>Possible material categories</Text>
-    <Text style={u.fieldLabel}>Outlined region</Text>
+    <Text style={u.heading}>What the photo looks like</Text>
     {scores.map(({label,score})=><View key={label} style={{flexDirection:'row',justifyContent:'space-between',gap:12}}>
       <Text style={[u.body,{flex:1}]}>{SCAN_MATERIAL_NAMES[label] || label}</Text><Text style={u.body}>{`${(score*100).toFixed(1)}%`}</Text>
     </View>)}
-    <Text style={u.small}>These scores describe the outlined region. Follow the result above to continue.</Text>
+    <Text style={u.small}>Higher scores mean a closer match to the boxed item. Use the action below to continue.</Text>
   </View>;
 }
 
@@ -198,14 +201,16 @@ export default function ScanSession({renderCamera,onBack,onManual,onComplete}:{r
         reason:`Recycling code #${code} recorded. Photograph the remaining sides to continue.`,
         token:preview.resin_review_token,resinCode:code});
     };
-    return <ScrollView key="material-preview" contentContainerStyle={u.page}>
+    return <ScreenTransition screen="material-preview" style={u.screen}><ScrollView key="material-preview" contentContainerStyle={u.page}>
       <ScreenHeader backLabel="Back" onBack={back} disabled={busy}/>
       <Text style={u.title}>1. Photograph the item</Text>
       <View style={u.card}>
         <MainPhotoPreview photo={mainPhoto} preview={preview}/>
+        {busy?<View style={u.row}><ActivityIndicator color="#176b45"/><Text accessibilityLiveRegion="polite" style={u.body}>Analyzing your photo…</Text></View>:null}
         {!excluded?<><Text accessibilityRole="header" style={u.heading}>{error?'Material Check Unavailable':title}</Text>
         {error?<Text accessibilityRole="alert" style={u.error}>{error}</Text>:<Text style={u.body}>{preview?.reason || 'Checking the material shown in your main photo.'}</Text>}</>:null}
         <MaterialScores preview={preview}/>
+        {category?<MaterialHelp key={category} material={category}/>:null}
       </View>
       {excluded?<View accessibilityRole="alert" style={[u.card,{backgroundColor:'#fff1e8',borderColor:'#edc5a8'}]}>
         <ShieldAlert size={24} color="#a33e21"/>
@@ -230,25 +235,45 @@ export default function ScanSession({renderCamera,onBack,onManual,onComplete}:{r
         setMainPhoto(undefined);setSidePhotos({});setPreview(null);setQuantity('');setSize('');
         setInspectionReport(undefined);setConcernPhotos([]);setConcern(undefined);setExposure('');setMoisture('');setUsableQuantity('');changed();
       }}/>:null}
-    </ScrollView>;
+    </ScrollView></ScreenTransition>;
   }
   if(!mainPhoto)return <Modal visible transparent animationType="fade" onRequestClose={onBack}>
-    <View style={{flex:1,justifyContent:'center',backgroundColor:'#091912aa',padding:20}}>
-      <ScrollView style={{maxHeight:'85%',backgroundColor:'#f7f9f5',borderRadius:20}} contentContainerStyle={{padding:22}}>
-        <Text accessibilityRole="header" style={[u.heading,{textAlign:'center'}]}>Take your main photo</Text>
-        <Text style={u.body}>Start with the front or largest surface. SNAPTURE will show which other photos help check this item. Then answer a short form. For a batch, keep the same group in each photo.</Text>
-        <Text style={u.body}>Keep the whole subject inside the camera guide. Use even lighting and a plain background, and hold the phone steady.</Text>
-        <Text style={u.body}>If you spot a leak, exposed sharp edge, or other danger, leave the item in place. Do not turn it over for a photo.</Text>
-        <View style={u.row}>{Object.keys(MATERIAL_EXAMPLE_PHOTOS).map(label=><View key={label} style={{width:'30%',marginBottom:8}}>
-          <Image source={MATERIAL_EXAMPLE_PHOTOS[label]} resizeMode="contain" style={{width:'100%',height:58}}/>
-          <Text style={u.small}>{SCAN_MATERIAL_NAMES[label]}</Text>
-        </View>)}</View>
-        <Action title="Open camera" variant="primary" onPress={()=>setTaking('front')}/>
-        <Action title="Cancel scan" variant="ghost" onPress={onBack}/>
-      </ScrollView>
+    <View style={photoGuide.backdrop}>
+      <View style={photoGuide.panel} accessibilityViewIsModal>
+        <ScrollView style={photoGuide.content}>
+          <Text accessibilityRole="header" style={photoGuide.title}>Take your main photo</Text>
+          <View style={photoGuide.framing} accessible accessibilityLabel="Example: a bottle centered inside the camera frame. Keep the whole item inside the frame.">
+            <View style={photoGuide.diagram}>
+              <Focus size={54} color="#176b45"/>
+              <Image source={SCAN_MATERIAL_ICONS.pete_bottles} style={photoGuide.bottle} resizeMode="contain"/>
+            </View>
+            <Text style={photoGuide.framingText}>Keep the whole item inside the frame.</Text>
+          </View>
+          <View style={photoGuide.instructions}>
+            <Text style={u.body}>Start with the front or widest side. Use good light. For a group, show the same pieces in each photo.</Text>
+            <Text style={u.body}>Leave leaking items and exposed sharp edges in place.</Text>
+          </View>
+          <View style={photoGuide.examples}>
+            <Text style={photoGuide.swipeHint}>Swipe left to see examples of the seven supported materials.</Text>
+            <SwipeCards name="material example" cardStyle={photoGuide.exampleCard} cards={Object.entries(MATERIAL_EXAMPLE_PHOTOS).map(([label,photo])=>({key:label,render:(nearby)=><>
+              <View style={photoGuide.photoFrame}>
+                {nearby?<Image source={photo} resizeMode="contain" resizeMethod="resize" fadeDuration={0} style={photoGuide.photo}/>:null}
+              </View>
+              <Text style={photoGuide.caption}>{SCAN_MATERIAL_NAMES[label]}</Text>
+            </>}))}/>
+          </View>
+        </ScrollView>
+        <View style={photoGuide.controls}>
+          <Action title="Open camera" variant="primary" onPress={()=>setTaking('front')}/>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel scan" onPress={onBack}
+            style={({pressed})=>[photoGuide.cancel,pressed && photoGuide.cancelPressed]}>
+            <Text style={u.link}>Cancel scan</Text>
+          </Pressable>
+        </View>
+      </View>
     </View>
   </Modal>;
-  if(stage==='views')return <ScrollView key="item-views" contentContainerStyle={u.page}>
+  if(stage==='views')return <ScreenTransition screen="item-views" style={u.screen}><ScrollView key="item-views" contentContainerStyle={u.page}>
     <ScreenHeader backLabel="Front photo" onBack={back}/>
     <Text accessibilityRole="header" style={u.title}>1. Photograph the item</Text>
     <Text accessibilityLiveRegion="polite" style={u.body}>{capturedCount} of {requiredViews.length+1} required photos taken</Text>
@@ -273,25 +298,26 @@ export default function ScanSession({renderCamera,onBack,onManual,onComplete}:{r
       {photo?<><Image accessibilityLabel={`${name} photo`} source={{uri:/^(file|content):/.test(photo.uri)?photo.uri:`file://${photo.uri}`}} style={{height:85,width:130}} resizeMode="contain"/>
         <Action title={`Retake ${name.toLowerCase()} photo`} onPress={()=>setTaking(view)}/></>:null}
     </View>)}
-  </ScrollView>;
-  return <ScrollView key="item-details" ref={detailsScroll} contentContainerStyle={u.page} keyboardShouldPersistTaps="handled">
+  </ScrollView></ScreenTransition>;
+  return <ScreenTransition screen="item-details" style={u.screen}><ScrollView key="item-details" ref={detailsScroll} contentContainerStyle={u.page} keyboardShouldPersistTaps="handled">
     <ScreenHeader backLabel="Item photos" onBack={back} disabled={busy}/>
     <ClipboardList size={28} color="#176b45"/>
     <Text accessibilityRole="header" style={u.title}>2. Tell us about the item</Text>
     {category?<View style={u.card}>
       <Image source={SCAN_MATERIAL_ICONS[category]} resizeMode="contain" style={{width:48,height:48}}/>
       <Text style={u.heading}>{SCAN_MATERIAL_NAMES[category]}</Text>
+      <MaterialHelp key={category} material={category}/>
     </View>:null}
     <Field label="How many pieces?" placeholder="e.g. 2" numeric value={quantity} editable={!busy} onChange={v=>{setQuantity(v);setUsableQuantity('');if(inspectionReport==='none_seen')setInspectionReport(undefined);changed();}}/>
     {!disposal?<><Field label={sizeGuide.label} placeholder={sizeGuide.example} value={size} editable={!busy} onChange={v=>{setSize(v);changed();}}/>
     <Text style={u.body}>Enter the usable size of one piece with its unit. {sizeGuide.example}. Scan different sizes separately.</Text></>:null}
     <Text style={u.fieldLabel}>Inspect every side before continuing</Text>
-    <Text style={u.body}>Check every piece, including its edges and any interior you can see safely. Choose “Other / unknown” if you can’t confirm what was inside or spilled on it.</Text>
+    <Text style={u.body}>Check every piece, including edges and any inside you can see safely.</Text>
     <Text style={u.fieldLabel}>What was inside it or spilled on it?</Text>
     <View style={u.row}>{EXPOSURES.map(value=><Chip key={value} title={value==='Chemical or cleaning product'?'Alcohol, sanitizer, or cleaning chemicals':value} selected={exposure===value} disabled={busy}
       onPress={()=>{setExposure(value);changed();}}/>)}</View>
-    <Text style={u.fieldLabel}>Did you find any tears, creases, damp spots, dirt, stains, suspected mold, or damage to a usable area?</Text>
-    <Text style={u.small}>Choose None only if you inspected every piece and found them all clean, dry, and free of visible concerns. Use Scan to photograph each area that needs checking.</Text>
+    <Text style={u.fieldLabel}>Did you see dirt, damp spots, stains, or damage?</Text>
+    <Text style={u.small}>Choose None if every piece looks clean, dry, and undamaged. Tap Scan to take a close-up of any concern.</Text>
     <View style={u.buttonRow} onLayout={event=>{
       if(!revealCloseUp.current)return;
       revealCloseUp.current=false;
@@ -329,7 +355,30 @@ export default function ScanSession({renderCamera,onBack,onManual,onComplete}:{r
       onChange={v=>{setUsableQuantity(v);changed();}}/>:null}
     {needsUsableQuantity?<Text style={u.small}>Exclude questionable pieces from this count. Enter 0 if none remain.</Text>:null}
     {error?<Text accessibilityRole="alert" style={u.error}>{error}</Text>:null}
-    <Action title="Check my item" label={busy?'Checking your photos and answers…':undefined} variant="primary" disabled={busy || !detailsReady} onPress={analyze}/>
+    {busy?<View style={u.row}><ActivityIndicator color="#176b45"/><Text accessibilityLiveRegion="polite" style={u.body}>Analyzing your photos and answers…</Text></View>:null}
+    <Action title="Check my item" variant="primary" disabled={busy || !detailsReady} onPress={analyze}/>
     <Action title="Choose material without a photo" variant="ghost" disabled={busy} onPress={onManual}/>
-  </ScrollView>;
+  </ScrollView></ScreenTransition>;
 }
+
+const photoGuide=StyleSheet.create({
+  backdrop:{flex:1,justifyContent:'center',alignItems:'center',paddingHorizontal:12,paddingVertical:12,backgroundColor:'#091912aa'},
+  panel:{width:'100%',maxWidth:480,maxHeight:'92%',backgroundColor:'#f7f9f5',borderRadius:22,overflow:'hidden'},
+  content:{flexGrow:0,flexShrink:1},
+  title:{color:'#143f30',fontSize:20,lineHeight:27,fontWeight:'800',paddingHorizontal:18,paddingTop:17,paddingBottom:11},
+  framing:{flexDirection:'row',alignItems:'center',gap:10,marginHorizontal:18,paddingHorizontal:10,paddingVertical:7,
+    borderWidth:1,borderColor:'#e0e8df',backgroundColor:'#fff',borderRadius:14},
+  diagram:{width:54,height:54,alignItems:'center',justifyContent:'center'},
+  bottle:{position:'absolute',width:30,height:30},
+  framingText:{flex:1,color:'#35483e',fontSize:14,lineHeight:20,fontWeight:'600'},
+  instructions:{paddingHorizontal:18,paddingTop:12},
+  examples:{paddingHorizontal:4,paddingTop:6,paddingBottom:4},
+  swipeHint:{color:'#546b5e',fontSize:13,lineHeight:19,paddingHorizontal:14,paddingBottom:3},
+  exampleCard:{padding:0},
+  photoFrame:{width:'100%',aspectRatio:4/3,maxHeight:270,backgroundColor:'#edf4ee',borderTopLeftRadius:22,borderTopRightRadius:22,overflow:'hidden'},
+  photo:{width:'100%',height:'100%'},
+  caption:{color:'#143f30',fontSize:17,lineHeight:23,fontWeight:'700',paddingHorizontal:14,paddingTop:9,paddingBottom:12},
+  controls:{paddingHorizontal:18,paddingBottom:4,borderTopWidth:1,borderTopColor:'#e0e8df'},
+  cancel:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:10},
+  cancelPressed:{opacity:.7},
+});

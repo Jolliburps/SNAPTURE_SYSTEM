@@ -119,6 +119,10 @@ class CameraWorkflowTests(TestCase):
         self.record.image_quality['workflow']={'inspection_confirmed':True,'usable_quantity':25}
         def ideas():return {idea['id']:idea for idea in suggestions(self.record)['items']}
         self.assertEqual(set(ideas()),{'cardboard_craft'})
+        references = suggestions(self.record)['reference_tutorials']
+        self.assertEqual({guide['photos']['source_id'] for guide in references},
+                         {'CARD-001', 'CARD-002', 'CARD-003', 'CARD-004'})
+        self.assertTrue(all(not guide['can_start'] for guide in references))
         details['approximate_size']='18 × 12 cm'
         self.record.quantity=2
         self.assertNotIn('cardboard_divider',ideas())

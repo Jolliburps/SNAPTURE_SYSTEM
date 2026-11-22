@@ -110,6 +110,13 @@ class MaterialUsage(models.Model):
         constraints=[models.UniqueConstraint(fields=['completion','lot'],name='unique_completion_material_usage')]
 
 
+class CommunityPost(models.Model):
+    completion = models.OneToOneField(CompletedProject, on_delete=models.CASCADE, related_name='community_post')
+    creator_name = models.CharField(max_length=120)
+    shared_photos = models.ManyToManyField(StepPhoto, blank=True)
+    published_at = models.DateTimeField(auto_now_add=True)
+
+
 class Organization(models.Model):
     name=models.CharField(max_length=160)
     description=models.TextField(blank=True)

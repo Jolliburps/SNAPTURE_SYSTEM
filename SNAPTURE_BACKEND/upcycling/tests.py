@@ -48,6 +48,56 @@ class UpcyclingTests(TestCase):
         self.assertEqual(result.status_code,200,result.content)
         return p,CompletedProject.objects.get(project=p)
 
+    def test_owner_can_abandon_progress_and_delete_shared_creations(self):
+        progress = self.project()
+        self.upload(progress, 0)
+        route = f'/api/projects/{progress.pk}/'
+        self.assertEqual(self.client.delete(route, **self.other_auth).status_code, 404)
+        self.assertEqual(self.client.delete(route, **self.auth).status_code, 200)
+        self.assertFalse(StepPhoto.objects.filter(project_id=progress.pk).exists())
+
+        project, completion = self.finished()
+        post = self.post(f'completions/{completion.pk}/community/').json()['post']
+        route = f'/api/projects/{project.pk}/'
+        self.assertEqual(self.client.delete(route, **self.auth).status_code, 200)
+        self.assertFalse(CompletedProject.objects.filter(pk=completion.pk).exists())
+        self.assertTrue(PredictionRecord.objects.filter(pk=self.record.pk).exists())
+        self.assertEqual(self.client.get(f'/api/upcycling/community-feed/{post["id"]}/', **self.other_auth).status_code, 404)
+
+    def test_resident_can_share_selected_photos_once_and_unpublish(self):
+        project, completion = self.finished()
+        chosen, private = list(project.step_photos.order_by('step_index'))
+        path = f'completions/{completion.pk}/community/'
+        preview = self.client.get('/api/upcycling/'+path, **self.auth).json()
+        self.assertIsNone(preview['post'])
+        self.assertEqual(preview['preview']['creator_name'], 'SNAPTURE resident')
+        self.assertEqual(len(preview['preview']['photos']), 2)
+        self.assertEqual(self.post(path, {'step_photo_ids':[chosen.pk]}, auth=self.other_auth).status_code, 404)
+        self.assertEqual(self.post(path, {'step_photo_ids':[chosen.pk+999]}).status_code, 400)
+
+        result = self.post(path, {'step_photo_ids':[chosen.pk]})
+        self.assertEqual(result.status_code, 200, result.content)
+        post = result.json()['post']
+        retry = self.post(path, {'step_photo_ids':[]}).json()['post']
+        self.assertEqual(retry, post)
+        self.assertEqual(len(post['steps'][0]['photos']), 1)
+        self.assertEqual(post['steps'][1]['photos'], [])
+        shared = post['steps'][0]['photos'][0]
+        for url in (post['image_url'], shared):
+            response = self.client.get(url, **self.other_auth)
+            self.assertEqual(response.status_code, 200)
+            response.close()
+        base = f'/api/upcycling/community-feed/{post["id"]}/'
+        self.assertEqual(self.client.get(base+f'photos/step/{private.pk}/', **self.other_auth).status_code, 404)
+        self.assertEqual(self.client.get(shared).status_code, 401)
+        self.assertEqual(self.client.delete(base, **self.other_auth).status_code, 404)
+        self.assertEqual(self.client.get('/api/upcycling/community-feed/', **self.other_auth).json()['posts'][0]['id'], post['id'])
+        self.assertEqual(self.client.delete(base, **self.auth).status_code, 200)
+        self.assertEqual(self.client.get(shared, **self.other_auth).status_code, 404)
+        self.assertEqual(self.client.get('/api/upcycling/community-feed/', **self.other_auth).json()['posts'], [])
+        self.assertTrue(CompletedProject.objects.filter(pk=completion.pk).exists())
+        self.assertEqual(project.step_photos.count(), 2)
+
     def test_all_seven_materials_support_preliminary_and_configured_matching(self):
         for label in SCOPE_LABELS:
             with self.subTest(label=label):

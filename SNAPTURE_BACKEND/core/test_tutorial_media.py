@@ -16,12 +16,13 @@ from predictions.models import PredictionRecord, UserProject
 
 class TutorialAssetTests(TestCase):
     def test_every_allowlisted_image_is_reachable_and_matches_its_digest(self):
-        self.assertEqual(len(ASSETS), 45)  # Four catalog images plus 41 Home tutorial images.
+        self.assertEqual(len(ASSETS), 204)
         for path, checksum in ASSETS.items():
             with self.subTest(path=path):
                 response = self.client.get('/api/tutorial-assets/' + path)
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response['Content-Type'], 'image/jpeg')
+                expected_type = {'.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'}[Path(path).suffix]
+                self.assertEqual(response['Content-Type'], expected_type)
                 self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
                 self.assertEqual(hashlib.sha256(b''.join(response.streaming_content)).hexdigest(), checksum)
                 head = self.client.head('/api/tutorial-assets/' + path)
@@ -44,7 +45,8 @@ class TutorialAssetTests(TestCase):
             self.assertEqual(self.client.get('/api/tutorial-assets/../outside.jpg').status_code, 404)
 
     def test_metadata_keeps_exact_indices_credits_and_missing_source_stage(self):
-        self.assertEqual(set(PHOTOS), {'hdpe_scoop', 'coconut_bowl'})
+        self.assertEqual(set(PHOTOS), {'hdpe_scoop', 'coconut_bowl', 'pete_planter'})
+        self.assertEqual([photo['step_index'] for photo in PHOTOS['pete_planter']['steps']], [0, 1, 2])
         for project, photos in PHOTOS.items():
             self.assertEqual(photos['photo_rights'], 'Not verified for app reuse')
             self.assertTrue(photos['credit'] and photos['source_url'].startswith('https://'))
@@ -77,14 +79,15 @@ class TutorialSnapshotTests(TestCase):
         project = response.json()['project']
         self.assertEqual(project['reference']['photos'], PHOTOS['hdpe_scoop'])
         self.assertEqual(project['reference']['review_level'], 'educational')
-        original = deepcopy(CATALOG['hdpe_containers'][2])
+        scoop = next(idea for idea in CATALOG['hdpe_containers'] if idea['id'] == 'hdpe_scoop')
+        original = deepcopy(scoop)
         try:
-            CATALOG['hdpe_containers'][2]['steps'] = ['Changed later'] * 3
-            CATALOG['hdpe_containers'][2]['photos']['credit'] = 'Changed later'
+            scoop['steps'] = ['Changed later'] * 3
+            scoop['photos']['credit'] = 'Changed later'
             self.assertEqual(self.start().json()['project'], project)
             self.assertEqual(self.client.get('/api/projects/', **self.auth).json()['projects'][0], project)
         finally:
-            CATALOG['hdpe_containers'][2] = original
+            scoop.update(original)
 
     def test_legacy_text_only_snapshot_and_progress_are_not_enriched_or_rewritten(self):
         old = UserProject.objects.create(user=self.user, source_prediction=self.record,
@@ -112,7 +115,7 @@ class TutorialSnapshotTests(TestCase):
         self.assertEqual(UserProject.objects.get(pk=old['id']).reference['photos'], PHOTOS['hdpe_scoop'])
 
     def test_catalog_keeps_all_project_ids_and_zero_based_three_step_sequences(self):
-        expected = ['pete_planter', 'pete_organizer', 'pete_seed_set', 'hdpe_planter', 'hdpe_storage', 'hdpe_scoop',
+        expected = ['pete_planter', 'pete_organizer', 'pete_seed_set', 'hdpe_planter', 'hdpe_storage', 'hdpe_small_parts', 'hdpe_scoop',
                     'cardboard_organizer', 'cardboard_divider', 'cardboard_craft', 'paper_gift_wrap', 'paper_organizer',
                     'paper_craft', 'fabric_cleaning_cloth', 'fabric_pouch', 'fabric_patchwork', 'coconut_planter',
                     'coconut_bowl', 'coconut_craft', 'wood_shelf', 'wood_marker', 'wood_craft']

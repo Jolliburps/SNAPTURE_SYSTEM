@@ -92,5 +92,65 @@
         "url": null
       }
     ]
+  },
+  "pete_planter": {
+    "source_url": "https://www.instructables.com/Self-Watering-Planter-From-a-Plastic-Bottle/",
+    "credit": "CamrynCreates / Instructables",
+    "photo_rights": "Not verified for app reuse",
+    "relative_dir": "01_PET_Bottles/PET-003_Self_Watering_Planter",
+    "verified_date": "2026-11-18",
+    "version": "home-2026-11-18-v1",
+    "source_id": "PET-003",
+    "steps": [
+      {
+        "photo_status": "Downloaded source reference",
+        "visual_type": "Source tutorial visual",
+        "source_step_url": "https://www.instructables.com/Self-Watering-Planter-From-a-Plastic-Bottle/#step1",
+        "download_url": "https://content.instructables.com/FUW/Z51J/K931PWEQ/FUWZ51JK931PWEQ.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
+        "source_stage": 1,
+        "source_local_photo": "photos/step_01.jpg",
+        "original_image_url": "https://content.instructables.com/FUW/Z51J/K931PWEQ/FUWZ51JK931PWEQ.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+        "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-003/step_01-67a0097168de.jpg",
+        "step_index": 0,
+        "visual_note": "Shows the marked cut line, not the cutting action.",
+        "sha256": "67a0097168de30007b870f8337ce633e148c15e5c94ad092ee16613266f96e15"
+      },
+      {
+        "photo_status": "Downloaded source reference",
+        "visual_type": "Source tutorial visual",
+        "source_step_url": "https://www.instructables.com/Self-Watering-Planter-From-a-Plastic-Bottle/#step2",
+        "download_url": "https://content.instructables.com/FLE/3WEY/K931PWF0/FLE3WEYK931PWF0.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
+        "source_stage": 2,
+        "source_local_photo": "photos/step_02.jpg",
+        "original_image_url": "https://content.instructables.com/FLE/3WEY/K931PWF0/FLE3WEYK931PWF0.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+        "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-003/step_02-b3416c4129fd.jpg",
+        "step_index": 1,
+        "visual_note": "Shows the source tutorial?s wick and mesh. The app guide threads the wick through the bottle neck.",
+        "sha256": "b3416c4129fd175f15e30d9153fe34ef4ab83166f79b8ebb2714d30687b65b76"
+      },
+      {
+        "photo_status": "Downloaded source reference",
+        "visual_type": "Source tutorial visual",
+        "source_step_url": "https://www.instructables.com/Self-Watering-Planter-From-a-Plastic-Bottle/#step3",
+        "download_url": "https://content.instructables.com/F5T/HN9A/K931PWF2/F5THN9AK931PWF2.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1000",
+        "source_stage": 3,
+        "source_local_photo": "photos/step_03.jpg",
+        "original_image_url": "https://content.instructables.com/F5T/HN9A/K931PWF2/F5THN9AK931PWF2.jpg?auto=webp&fit=bounds&frame=1&height=1024&width=1024",
+        "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-003/step_03-b874fea1f442.jpg",
+        "step_index": 2,
+        "visual_note": "Shows the assembled soil and water sections. Follow the app guide to cover the reservoir opening.",
+        "sha256": "b874fea1f442e195da753ce4dbfaca95bdd632d0361f42c77cc446abe3a64cc1"
+      }
+    ],
+    "finished": {
+      "photo_status": "Downloaded source reference",
+      "download_url": "https://content.instructables.com/FSP/PSVA/K970G4UC/FSPPSVAK970G4UC.jpg?auto=webp&width=1000&fit=bounds",
+      "source_stage": "finished",
+      "source_local_photo": "photos/finished_product.jpg",
+      "original_image_url": "https://content.instructables.com/FSP/PSVA/K970G4UC/FSPPSVAK970G4UC.jpg?auto=webp",
+      "url": "/api/tutorial-assets/home-2026-11-18-v1/PET-003/finished_product-ca6d136b4f63.jpg",
+      "visual_type": "Finished-product photograph",
+      "sha256": "ca6d136b4f63f52eb921802a5b6860a98ddc589382c6b11a3c1cbe5fbf832954"
+    }
   }
 }

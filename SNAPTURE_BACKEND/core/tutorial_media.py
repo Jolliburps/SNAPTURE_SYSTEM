@@ -37,7 +37,10 @@ def tutorial_asset(request, filename):
     target = (root / filename).resolve()
     if not target.is_relative_to(root) or not target.is_file():
         raise Http404('Tutorial photo unavailable.')
-    response = FileResponse(target.open('rb'), content_type='image/jpeg')
+    content_type = {'.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'}.get(target.suffix.lower())
+    if not content_type:
+        raise Http404('Tutorial photo unavailable.')
+    response = FileResponse(target.open('rb'), content_type=content_type)
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'public, max-age=31536000, immutable'
     return response

@@ -1,5 +1,5 @@
-import React,{useEffect,useState} from 'react';
-import {Image,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import React,{useEffect,useRef,useState} from 'react';
+import {Image,Pressable,ScrollView,StyleSheet,View,type ScrollViewInstance} from 'react-native';
 import Text from './PublicText';
 import ShieldAlert from 'lucide-react-native/icons/shield-alert';
 import Trash from 'lucide-react-native/icons/trash';
@@ -8,12 +8,15 @@ import {imageUrl,type Prediction} from './api';
 import {upcyclingRequest,type Suggestions,type VisualAssessment} from './upcyclingApi';
 import {Action,PrivatePhoto,Badge,ScreenHeader,u} from './UpcyclingUI';
 import SuitabilityProjects from './SuitabilityProjects';
+import MaterialHelp from './MaterialHelp';
 import {MATERIAL_NAMES,SCAN_MATERIAL_ICONS,SCAN_MATERIAL_NAMES,materialReview} from './detectionPresentation';
 
 export type ResultSnapshot={prediction:Prediction;classification:{kind:string;reason:string;next_action?:string};object:string;photos:Array<{view:string;image_url:string|null}>;visual:VisualAssessment;suggestions:Suggestions};
 export default function ScanResult({prediction,historical=false,onBack,onRetry,onChange}:{prediction:Prediction;historical?:boolean;onBack:()=>void;onRetry:()=>void;onChange?:(p:Prediction)=>void}){
   const [snapshot,setSnapshot]=useState<ResultSnapshot|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[index,setIndex]=useState(0),[attempt,setAttempt]=useState(0),[photoError,setPhotoError]=useState(false);
   const [currentMatches,setCurrentMatches]=useState(false);
+  const scroll=useRef<ScrollViewInstance>(null);
+  const matchesTop=useRef(0);
   useEffect(()=>{let active=true;setLoading(true);setError('');upcyclingRequest<{snapshot:ResultSnapshot|null}>(`predictions/${prediction.id}/result/`).then(r=>{if(active)setSnapshot(r.snapshot);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[prediction.id,attempt]);
   const p=historical?(snapshot?.prediction || prediction):prediction;
   const currentHazard=prediction.waste_identifier?.category==='C' || prediction.previous_contents==='Chemical or cleaning product';
@@ -30,7 +33,7 @@ export default function ScanResult({prediction,historical=false,onBack,onRetry,o
   const retryLabel=!historical && displayKind==='unsupported' && review.retake?'Retake scan':'Scan another item';
   const photos=snapshot?.photos || [{view:'front',image_url:p.original_image_url || p.image_url}];
   const photo=photos[index] || photos[0];
-  return <ScrollView contentContainerStyle={[u.page,s.page]} showsVerticalScrollIndicator={false}>
+  return <ScrollView ref={scroll} contentContainerStyle={[u.page,s.page]} showsVerticalScrollIndicator={false}>
     <ScreenHeader backLabel="Back" backAccessibilityLabel={historical?'Back to scan history':'Back from scan result'} onBack={onBack}/>
     <Text accessibilityRole="header" style={s.title}>{displayKind==='hazardous'?'HAZARDOUS WASTE':displayKind==='disposal'?'For disposal or recycling':displayKind==='unsupported'?review.title:guidedPhotos?outcomeTitle:historical?'Your saved item':'Your scanned item'}</Text>
     {historical?<Text style={u.small}>Saved on {new Date(p.created_at).toLocaleString()} - no new detection</Text>:null}
@@ -47,14 +50,17 @@ export default function ScanResult({prediction,historical=false,onBack,onRetry,o
     {displayKind==='supported'?<>
       <View style={s.assessment}>{guidedPhotos?<Image source={SCAN_MATERIAL_ICONS[p.decision]} resizeMode="contain" style={{height:52,width:52}}/>:<Badge text={historical?'Saved assessment':'Preliminary material result'}/>}
         <Text style={s.material}>{SCAN_MATERIAL_NAMES[p.decision] || p.title}</Text>
-        {guidedPhotos && matches?.items.length?<><Recycle size={22} color="#176b45"/><Text style={u.body}>Open a project to check what you need before you start.</Text></>:null}
+        <MaterialHelp key={p.decision} material={p.decision}/>
+        {guidedPhotos && (matches?.items.length || matches?.reference_tutorials?.length)?<><Recycle size={22} color="#176b45"/><Action title="View upcycling ideas" onPress={()=>scroll.current?.scrollTo({y:matchesTop.current,animated:true})}/></>:null}
         {guidedPhotos && snapshot?.visual.capability?.condition_assessment==='unavailable'?<Text style={u.small}>The condition check uses your inspection answers when automatic photo checks are unavailable.</Text>:null}
       </View>
 
       {historical && !snapshot?<Text style={u.small}>This older scan has no frozen project suggestions. Its saved assessment is preserved; current catalog results are not substituted.</Text>:null}
     </>:null}
     {canCheckCurrent?<Action title={currentMatches?'Show saved project matches':'Check current project matches'} onPress={()=>setCurrentMatches(value=>!value)}/>:null}
-    {!loading && !error && (displayKind==='supported' || (!historical && !guidedPhotos && displayKind==='unsupported'))?<SuitabilityProjects key={`${p.id}:${showSavedMatches}`} primaryView={snapshot?.photos[0]?.view} prediction={showSavedMatches?p:prediction} onChange={onChange} historical={showSavedMatches} saved={showSavedMatches?snapshot || undefined:undefined}/>:null}
+    {!loading && !error && (displayKind==='supported' || (!historical && !guidedPhotos && displayKind==='unsupported'))?<View onLayout={event=>{matchesTop.current=event.nativeEvent.layout.y;}}>
+      <SuitabilityProjects key={`${p.id}:${showSavedMatches}`} primaryView={snapshot?.photos[0]?.view} prediction={showSavedMatches?p:prediction} onChange={onChange} historical={showSavedMatches} saved={showSavedMatches?snapshot || undefined:undefined}/>
+    </View>:null}
     <Action title="Done with scan result" label="Done" variant="primary" onPress={onBack}/>
     <View style={{alignItems:'center'}}><Pressable accessibilityRole="button" accessibilityLabel={retryLabel} onPress={onRetry} style={({pressed})=>({minHeight:48,paddingHorizontal:16,paddingVertical:12,justifyContent:'center',alignItems:'center',opacity:pressed?.7:1})}><Text style={{fontSize:14,lineHeight:21,fontWeight:'700',color:'#176b45',textAlign:'center'}}>{retryLabel}</Text></Pressable></View>
   </ScrollView>;

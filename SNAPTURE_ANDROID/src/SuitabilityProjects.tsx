@@ -16,6 +16,7 @@ import {Action,Field,PrivatePhoto,Chip,Badge,u} from './UpcyclingUI';
 import TutorialPhoto,{PhotoCredits} from './TutorialPhoto';
 import AssessmentControls from './AssessmentControls';
 import type {ResultSnapshot} from './ScanResult';
+import MaterialIdeaReferences from './MaterialIdeaReferences';
 
 const MATERIALS:Record<string,string>={pete_bottles:'PET/PETE bottles',hdpe_containers:'HDPE containers',paper:'Paper',cardboard:'Cardboard',fabric_scraps:'Fabric scraps',dry_untreated_wood_scraps:'Dry untreated wood scraps',coconut_shells:'Coconut shells'};
 function sizeLimits(name:string,{minimum,maximum}:{minimum?:number;maximum?:number}){
@@ -37,7 +38,16 @@ export default function SuitabilityProjects({prediction,onChange,historical=fals
   const [draftGoal,setDraftGoal]=useState('');
   const [showDetails,setShowDetails]=useState(false),[showGoals,setShowGoals]=useState(false);
   const lock=useRef(false),alive=useRef(true);
-  const load=async(p=current,g=goal,stock=inventory)=>{const [ideas,evidence]=await Promise.all([getSuggestions(p.id,g,stock),getVisual(p.id)]);if(alive.current){setResult(ideas);setVisual(evidence.assessment);if(evidence.prediction){setCurrent(evidence.prediction);onChange?.(evidence.prediction);}setSelected(old=>old?ideas.items.find(i=>i.id===old.id) || null:null);}return ideas;};
+  const load=async(p=current,g=goal,stock=inventory)=>{
+    const [ideas,evidence]=await Promise.all([getSuggestions(p.id,g,stock),getVisual(p.id)]);
+    if(alive.current){
+      setResult(ideas);
+      setVisual(evidence.assessment);
+      if(evidence.prediction){setCurrent(evidence.prediction);onChange?.(evidence.prediction);}
+      setSelected(old=>old?ideas.items.find(idea=>idea.id===old.id) || null:null);
+    }
+    return ideas;
+  };
   const run=async(fn:()=>Promise<unknown>)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'Request failed.');}finally{lock.current=false;if(alive.current)setBusy(false);}};
   useEffect(()=>{alive.current=true;setCurrent(prediction);if(historical){setResult(saved?.suggestions || null);setVisual(saved?.visual || null);}else run(()=>load(prediction));return()=>{alive.current=false;};},[prediction.id,historical,saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const addView=(purpose='material_view')=>{
@@ -91,6 +101,8 @@ export default function SuitabilityProjects({prediction,onChange,historical=fals
   const assessmentPanel=!historical && visual?.verdict?<AssessmentControls material={current.decision}
     assessment={{...visual,verdict:result?.verdict || visual.verdict}} busy={busy}
     onSave={async facts=>{await run(async()=>{await saveFacts(current.id,facts);await load();});}} onPhoto={purpose=>addView(purpose)}/>:null;
+  const referenceTutorials=<MaterialIdeaReferences heading="Photo guides for this material"
+    ideas={result?.reference_tutorials || []} material={MATERIALS[current.decision] || current.title} label={current.decision}/>;
 
   if(!historical && reuseScanSize)return <View>
     {assessmentPanel}
@@ -134,6 +146,7 @@ export default function SuitabilityProjects({prediction,onChange,historical=fals
           onPress={()=>run(async()=>{const response=await startSuitable(current.id,idea.id,inventory);openProject?.(response.project);})}/>:null}
       </View>;
     })}
+    {referenceTutorials}
   </View>;
 
   return <View>
@@ -221,7 +234,6 @@ export default function SuitabilityProjects({prediction,onChange,historical=fals
           <Action title="Save relevant details" label="Update project fit" variant="secondary" disabled={busy} onPress={save}/>
           </View>
           {['tools','additional_materials','safety'].filter(k=>idea.requirements[k]?.length).map(key=><View key={key} style={s.detailSection}><Text accessibilityRole="header" style={s.detailHeading}>{({tools:'Tools',additional_materials:'Additional materials',safety:'Safety checks'} as Record<string,string>)[key]}</Text><Text style={s.detailCopy}>{idea.requirements[key].join('; ')}</Text><Action title={`Confirm ${key.replace(/_/g,' ')} for ${idea.title}`} disabled={busy} onPress={()=>run(async()=>{await saveFacts(current.id,{project_checks:{[idea.id]:{[key]:true}}});await load();})}/></View>)}
-          {editing && idea.requirements_source?<Text style={u.small}>Source: {idea.requirements_source}</Text>:null}
           <View style={s.detailSection}><Text style={s.detailCopy}>{idea.can_start?'Your item meets the listed project checks.':'Starting unlocks when all required project checks are met.'}</Text>
           {!idea.can_start?<View accessibilityLiveRegion="polite"><Text style={u.fieldLabel}>Why starting is locked</Text><Text style={u.body}>{result.verdict?.reason || 'Required project checks are incomplete.'}</Text>{result.verdict?.next_action?<Text style={u.small}>{result.verdict.next_action}</Text>:null}{idea.missing_information.map(item=><Text key={item} style={u.small}>Still needed: {item.replace(/_/g,' ')}</Text>)}</View>:null}
           <Action title={`Start ${idea.title}`} label="Let's make it" variant="primary" disabled={busy || !idea.can_start || !openProject} onPress={()=>run(async()=>{const response=await startSuitable(current.id,idea.id,inventory);openProject?.(response.project);})}/>
@@ -233,6 +245,7 @@ export default function SuitabilityProjects({prediction,onChange,historical=fals
     </>:null}
     </>}
     </>}
+    {referenceTutorials}
   </View>;
 }
 

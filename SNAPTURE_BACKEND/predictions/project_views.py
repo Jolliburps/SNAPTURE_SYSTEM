@@ -6,6 +6,7 @@ import json
 from copy import deepcopy
 
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -15,6 +16,32 @@ from core.auth import require_api_user
 from core.assessment import refresh
 
 from .models import PredictionRecord, UserProject
+
+
+@csrf_exempt
+@require_api_user
+@require_http_methods(["DELETE"])
+def delete_project(request, project_id):
+    from upcycling.models import CompletedProject
+
+    try:
+        with transaction.atomic():
+            project = UserProject.objects.select_for_update().filter(pk=project_id, user=request.api_user).first()
+            if not project:
+                return JsonResponse({'detail':'Project not found.'}, status=404)
+            completion = CompletedProject.objects.select_for_update().filter(project=project).first()
+            photos = [row.image for row in project.step_photos.all()]
+            photos.extend(row.image for row in project.final_assessments.all())
+            if completion:
+                photos.append(completion.image)
+                completion.delete()
+            project.delete()
+            for photo in photos:
+                if photo:
+                    transaction.on_commit(lambda photo=photo: photo.delete(save=False), robust=True)
+    except ProtectedError:
+        return JsonResponse({'detail':'This project is part of an organization submission and must be kept.'}, status=409)
+    return JsonResponse({'deleted': True})
 
 
 def _body(request):

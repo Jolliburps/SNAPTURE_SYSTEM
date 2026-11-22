@@ -45,7 +45,7 @@ def _parse_list(value):
     return []
 
 
-def _serialize(record, saved=False):
+def _serialize(record, saved=False, history_summary=False):
     # Older records may have been created by the generic baseline model and
     # contain labels such as ``glass`` or ``plastic``.  Keep those raw values
     # for model diagnostics, but never expose them as a supported result.
@@ -126,27 +126,36 @@ def _serialize(record, saved=False):
     if waste_identity and waste_identity['category'] == 'C' and assessment:
         screening = evaluate(record, assessment['material'], assessment.get('missing_information', []), [])
         assessment['screening'] = screening
+    summary = {
+        'id': record.id,
+        'title': safe_title,
+        'image_url': record.image.url if record.image else None,
+        'scene_id': scene.id if scene else None,
+        'original_image_url': scene.image.url if scene and scene.image else (record.image.url if record.image else None),
+        'decision': safe_decision,
+        'recognition': recognition_result(record),
+        'confidence': record.confidence,
+        'waste_identifier': waste_identity,
+        'input_method': record.input_method,
+        'created_at': record.created_at.isoformat(),
+        'selected_recommendation': record.selected_recommendation,
+    }
+    if history_summary:
+        return summary
     return {
+        **summary,
         "scan_snapshot_available":bool(record.image_quality.get('result_snapshot')),
         "screening_revision": revision(record),
-        "id": record.id,
-        "image_url": record.image.url if record.image else None,
         # The classifier crop includes context padding; it is not object bounds.
         # Historical records without actual localization must not invent a box.
         "focus_box": localized_box(record.image_quality or {}),
-        "scene_id": scene.id if scene else None,
-        "original_image_url": scene.image.url if scene and scene.image else (record.image.url if record.image else None),
         "saved_assessment_available": has_snapshot,
         # Keep the raw class in a separate diagnostic field.  The public
         # model_class is always scope-safe so clients cannot mistake a
         # generic baseline label for a thesis category.
         "model_class": safe_decision,
         "raw_model_class": record.model_class,
-        "decision": safe_decision,
-        "recognition": recognition_result(record),
         "label": safe_decision,
-        "title": safe_title,
-        "confidence": record.confidence,
         "threshold": record.threshold,
         "model_version": record.model_version,
         "experimental_model": "candidate-unverified" in str(record.model_version),
@@ -156,12 +165,9 @@ def _serialize(record, saved=False):
         "answers": record.answers,
         "recommendation_choices": recommendations,
         "upcycling_ideas": assessment.get('upcycling', {}).get('suggested_ideas', []) if assessment else [],
-        "selected_recommendation": record.selected_recommendation,
         "screening": screening,
         "assessment": assessment,
-        "waste_identifier": waste_identity,
         "review_contribution": record.identification_review.status if hasattr(record, 'identification_review') else None,
-        "input_method": record.input_method,
         "image_quality": without_projects({key: value for key, value in record.image_quality.items() if key not in {'handling_snapshot', 'action_snapshot'}}),
         "needs_verification": requires_verification,
         "verification_reasons": (
@@ -169,29 +175,92 @@ def _serialize(record, saved=False):
             if requires_verification
             else []
         ),
-        "created_at": record.created_at.isoformat(),
     }
+
+
+def _scan_history_title(record, scene_item, decision):
+    metadata = record.image_quality or {}
+    corrected_name = metadata.get('user_object_name')
+    if isinstance(corrected_name, str) and corrected_name.strip():
+        return corrected_name.strip()
+
+    if scene_item and metadata.get('object_source') != 'whole_image_classifier':
+        name = scene_item.name.strip()
+        detection_status = (metadata.get('detection_filter') or {}).get('status')
+        generic_names = {'unidentified object', 'unfamiliar discarded object', 'material unconfirmed'}
+        if name and name.casefold() not in generic_names and detection_status not in {'excluded', 'duplicate'}:
+            return name[0].upper() + name[1:]
+
+    if decision not in SUPPORTED_DECISIONS:
+        return 'Unidentified item'
+    simple_titles = {'pete_bottles': 'Plastic drink bottle', 'hdpe_containers': 'Thick plastic container'}
+    return simple_titles.get(decision) or material_info(decision)['short_title']
+
+
+def _scan_history_flag(record, scene_item, entry):
+    from .framed_scan import supported_query
+    from .scene_detector import PROMPTS
+
+    metadata = record.image_quality or {}
+    saved_classification = (metadata.get('result_snapshot') or {}).get('classification') or {}
+    if saved_classification.get('kind') == 'hazardous' or (entry['waste_identifier'] or {}).get('category') == 'C':
+        return 'special_handling'
+
+    status = entry['recognition']['status']
+    if status == 'supported':
+        return None
+
+    material = metadata.get('material_prediction') or {}
+    scope_report = (record.answers.get('suitability_facts') or {}).get('material_scope_report') or {}
+    if material.get('status') == 'not_applicable' or scope_report.get('value') == 'out_of_scope':
+        return 'out_of_scope'
+
+    # Older scans can have a saved object name but no separate scope check.
+    name = (scene_item.name if scene_item else record.model_class).strip().casefold()
+    prompts = dict(PROMPTS)
+    detection_status = (metadata.get('detection_filter') or {}).get('status')
+    if status == 'unsupported' and detection_status not in {'review', 'excluded', 'duplicate'}:
+        if name in {'glass', 'metal'}:
+            return 'out_of_scope'
+        if name in prompts and name != 'unfamiliar discarded object' and prompts[name] is not None:
+            if not supported_query({'name': name, 'material': prompts[name]}):
+                return 'out_of_scope'
+    return 'needs_review'
 
 
 @require_api_user
 @require_http_methods(["GET"])
 def list_predictions(request):
     owned = PredictionRecord.objects.filter(user=request.api_user).select_related('scene_item__scene')
+    if request.GET.get('count_only') == '1':
+        return JsonResponse({'predictions': [], 'total_count': owned.count()})
     if request.GET.get('grouped') == '1':
-        from django.db.models import Max, Q, Subquery
+        from django.db.models import Count, Max, Q, Subquery
         from .models import SceneItem
         representatives = (SceneItem.objects.filter(scene__user=request.api_user, prediction__user=request.api_user)
                            .values('scene_id').annotate(record_id=Max('prediction_id')).values('record_id'))
         # Group before applying the page limit so a photo with many objects
         # cannot fill the entire history page. Standalone/manual entries stay separate.
         grouped = owned.filter(Q(scene_item__isnull=True) | Q(pk__in=Subquery(representatives)))
+        records = list(grouped[:50])
+        item_counts = dict(
+            SceneItem.objects.filter(scene_id__in=[record.scene_item.scene_id for record in records if hasattr(record, 'scene_item')],
+                                     prediction__user=request.api_user)
+            .values('scene_id').annotate(item_count=Count('pk')).values_list('scene_id', 'item_count')
+        )
+        summary_only = request.GET.get('summary') == '1'
         entries = []
-        for record in grouped[:50]:
-            entry = _serialize(record)
+        for record in records:
+            entry = _serialize(record, history_summary=summary_only)
             scene_item = getattr(record, 'scene_item', None)
+            entry['title'] = _scan_history_title(record, scene_item, entry['decision'])
+            entry['history_flag'] = _scan_history_flag(record, scene_item, entry)
             if scene_item:
                 scene = scene_item.scene
-                entry.update(title='Photo scan', item_count=scene.items.filter(prediction__user=request.api_user).count(), created_at=scene.created_at.isoformat())
+                entry.update(item_count=item_counts.get(scene.id, 0), created_at=scene.created_at.isoformat())
+            if summary_only:
+                for key in ('decision', 'recognition', 'waste_identifier'):
+                    entry.pop(key)
             entries.append(entry)
         return JsonResponse({'predictions': entries, 'total_count': grouped.count()})
     return JsonResponse({"predictions": [_serialize(record) for record in owned[:50]], "total_count": owned.count()})

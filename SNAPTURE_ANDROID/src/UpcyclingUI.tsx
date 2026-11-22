@@ -8,6 +8,7 @@ import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
+import {DisclosureMotion,useReducedMotion} from './motion';
 
 export function ScreenHeader({onBack,onRefresh,disabled=false,backLabel='Profile',backAccessibilityLabel='Back to profile'}:{onBack:()=>void;onRefresh?:()=>void;disabled?:boolean;backLabel?:string;backAccessibilityLabel?:string}){
   return <View style={u.screenHeader}>
@@ -20,13 +21,34 @@ export function ScreenHeader({onBack,onRefresh,disabled=false,backLabel='Profile
   </View>;
 }
 
-export function Action({title,onPress,disabled=false,variant='secondary',label,expanded}:{title:string;onPress:()=>void;disabled?:boolean;variant?:'primary'|'secondary'|'ghost'|'danger';label?:string;expanded?:boolean}){return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{disabled,...(expanded===undefined?{}:{expanded})}} disabled={disabled} onPress={onPress} style={({pressed})=>[u.action,variant==='primary' && u.primary,variant==='ghost' && u.ghost,variant==='danger' && u.danger,disabled && {opacity:.4},pressed && !disabled && {opacity:.8}]}><Text style={[u.link,variant==='primary' && {color:'#fff'},variant==='danger' && {color:'#a13c33'}]}>{label || title}</Text><View style={[u.actionIcon,expanded===undefined && variant!=='primary' && {opacity:0}]}>{expanded===undefined?<ArrowUpRight size={19} color={variant==='primary'?'#fff':'#176b45'}/>:<ChevronDown size={19} color={variant==='primary'?'#fff':'#176b45'} style={{transform:[{rotate:expanded?'180deg':'0deg'}]}}/>}</View></Pressable>;}
-export function Chip({title,selected,onPress,disabled=false,label,style}:{title:string;selected:boolean;onPress:()=>void;disabled?:boolean;label?:string;style?:StyleProp<ViewStyle>}){return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress} style={[u.chip,style,selected && u.chipActive,disabled && {opacity:.45}]}><View style={[u.chipIndicator,{opacity:selected?1:0}]}><Check size={14} color="#fff"/></View><Text style={[u.chipText,selected && {color:'#fff'}]}>{label || title}</Text></Pressable>;}
+export function Action({title,onPress,disabled=false,variant='secondary',label,expanded}:{title:string;onPress:()=>void;disabled?:boolean;variant?:'primary'|'secondary'|'ghost'|'danger';label?:string;expanded?:boolean}){
+  const reduced=useReducedMotion();
+  const iconColor=variant==='primary'?'#fff':'#176b45';
+  return <Pressable accessibilityRole="button" accessibilityLabel={title}
+    accessibilityState={{disabled,...(expanded===undefined?{}:{expanded})}} disabled={disabled} onPress={onPress}
+    android_ripple={reduced?undefined:{color:variant==='primary'?'#ffffff28':'#176b4520',foreground:true}}
+    style={({pressed})=>[u.action,variant==='primary' && u.primary,variant==='ghost' && u.ghost,variant==='danger' && u.danger,disabled && {opacity:.4},pressed && !disabled && {opacity:.8}]}>
+    <Text style={[u.link,variant==='primary' && {color:'#fff'},variant==='danger' && {color:'#a13c33'}]}>{label || title}</Text>
+    <View style={[u.actionIcon,expanded===undefined && variant!=='primary' && {opacity:0}]}>
+      {expanded===undefined?<ArrowUpRight size={19} color={iconColor}/>:<DisclosureMotion expanded={expanded}><ChevronDown size={19} color={iconColor}/></DisclosureMotion>}
+    </View>
+  </Pressable>;
+}
+export function Chip({title,selected,onPress,disabled=false,label,style}:{title:string;selected:boolean;onPress:()=>void;disabled?:boolean;label?:string;style?:StyleProp<ViewStyle>}){
+  const reduced=useReducedMotion();
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress}
+    android_ripple={reduced?undefined:{color:selected?'#ffffff28':'#176b4520',foreground:true}}
+    style={[u.chip,style,selected && u.chipActive,disabled && {opacity:.45}]}>
+    <View style={[u.chipIndicator,{opacity:selected?1:0}]}><Check size={14} color="#fff"/></View>
+    <Text style={[u.chipText,selected && {color:'#fff'}]}>{label || title}</Text>
+  </Pressable>;
+}
 export function Hero({eyebrow,title,subtitle}:{eyebrow:string;title:string;subtitle:string}){return <View style={u.hero}><View style={u.heroTop}><View style={u.heroMark}><Leaf size={19} color="#176b45"/></View><Text style={u.eyebrow}>{eyebrow}</Text></View><Text accessibilityRole="header" style={u.heroTitle}>{title}</Text><Text style={u.heroSubtitle}>{subtitle}</Text></View>;}
 export function Badge({text,positive=false}:{text:string;positive?:boolean}){return <View style={[u.badge,positive && {backgroundColor:'#e1f2e7'}]}><View style={[u.dot,positive && {backgroundColor:'#28764b'}]}/><Text style={[u.badgeText,positive && {color:'#246542'}]}>{text}</Text></View>;}
 export function Field({label,value,onChange,numeric=false,placeholder,editable=true}:{label:string;value:string;onChange:(v:string)=>void;numeric?:boolean;placeholder?:string;editable?:boolean}){return <View style={u.field}><Text style={u.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} editable={editable} keyboardType={numeric?'decimal-pad':'default'} placeholder={placeholder} placeholderTextColor="#89978f" maxLength={160} style={u.input}/></View>;}
 export function PrivatePhoto({path,label,compact=false}:{path:string;label:string;compact?:boolean}){const [token,setToken]=useState<string|null>(null);useEffect(()=>{let active=true;getStoredToken().then(t=>{if(active)setToken(t);});return()=>{active=false;};},[]);const frame=[u.photo,compact && {height:64,marginVertical:0,borderRadius:10}];return token?<Image accessibilityLabel={label} source={{uri:imageUrl(path),headers:{Authorization:`Bearer ${token}`}}} resizeMode="contain" style={frame}/>:<View accessibilityLabel={`Loading ${label}`} style={[...frame,{alignItems:'center',justifyContent:'center'}]}><ActivityIndicator size="small" color="#477052"/></View>;}
 export const u=StyleSheet.create({
+  screen:{flex:1},
   safeArea:{flex:1,backgroundColor:'#f7f9f5'},screenHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,minHeight:44,marginBottom:12},headerControl:{minHeight:44,flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:2},headerText:{fontSize:14,lineHeight:21,fontWeight:'700',color:'#176b45'},hubTabs:{flexDirection:'row',flexWrap:'wrap',gap:10,marginBottom:16,alignItems:'stretch'},hubTab:{flexBasis:'45%',flexGrow:1,minWidth:0},hubTabButton:{flex:1},
   page:{padding:20,paddingBottom:45,backgroundColor:'#f7f9f5',flexGrow:1},title:{fontSize:26,lineHeight:33,fontWeight:'800',color:'#143f30',marginBottom:12},heading:{fontSize:18,lineHeight:25,fontWeight:'700',color:'#143f30',marginVertical:10},body:{fontSize:15,lineHeight:23,color:'#35483e',marginBottom:6},small:{fontSize:13,lineHeight:20,color:'#63756a',marginBottom:8},
   hero:{backgroundColor:'#e8f1e5',padding:22,borderRadius:24,marginBottom:18},heroTop:{flexDirection:'row',alignItems:'center',gap:9,marginBottom:14},heroMark:{backgroundColor:'#fff',width:34,height:34,borderRadius:12,alignItems:'center',justifyContent:'center'},eyebrow:{fontSize:11,letterSpacing:1.5,fontWeight:'800',color:'#477052',textTransform:'uppercase'},heroTitle:{fontSize:28,lineHeight:34,fontWeight:'800',color:'#143f30',marginBottom:8},heroSubtitle:{fontSize:14,lineHeight:22,color:'#4d6655'},

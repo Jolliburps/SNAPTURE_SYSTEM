@@ -19,6 +19,7 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 }
 
 export type ApiUser = {
+  overview_pending?: boolean;
   id: number;
   email: string;
   display_name: string;
@@ -36,6 +37,7 @@ export type PredictionSummary = {
   image_url: string | null; 
   scene_id?: number | null;
   item_count?: number;
+  history_flag?: 'special_handling' | 'out_of_scope' | 'needs_review' | null;
   original_image_url?: string | null;
   saved_assessment_available?: boolean;
   selected_recommendation: string;
@@ -451,6 +453,14 @@ export async function getCurrentUser() {
   return payload.user;
 }
 
+export async function finishAppOverview() {
+  const token=await getStoredToken();
+  if(!token)throw new Error('Please log in again.');
+  return parseResponse<{overview_pending:false}>(await fetchWithTimeout(`${API_BASE_URL}/auth/me/overview/`, {
+    method:'POST',headers:{Authorization:`Bearer ${token}`},
+  }));
+}
+
 export async function updateMyProfile(fields: { display_name?: string; barangay?: string }) {
   const token = await getStoredToken();
   if (!token) throw new Error('Please log in to update your profile.');
@@ -499,6 +509,14 @@ export async function setProjectStep(projectId: number, stepIndex: number, compl
     body: JSON.stringify({ completed }),
   });
   return parseResponse<{ project: UserProject }>(response);
+}
+
+export async function deleteProject(projectId: number) {
+  const token=await getStoredToken();
+  if(!token)throw new Error('Please log in again.');
+  return parseResponse<{deleted:boolean}>(await fetchWithTimeout(`${API_BASE_URL}/projects/${projectId}/`,{
+    method:'DELETE',headers:{Authorization:`Bearer ${token}`},
+  }));
 }
 
 export async function restartProject(projectId: number) {
@@ -567,7 +585,7 @@ export async function getMaterials() {
 }
 
 export async function listPredictions() {
-  const payload = await getPredictionOverview(true);
+  const payload = await getPredictionOverview('history');
   return payload.predictions;
 }
 
@@ -577,10 +595,11 @@ export async function getSavedScan(id: number) {
   return parseResponse<{ prediction: Prediction; scene: ScanScene | null }>(await fetchWithTimeout(`${API_BASE_URL}/predictions/${id}/?history=1`, { headers: { Authorization: `Bearer ${token}` } }));
 }
 
-export async function getPredictionOverview(grouped = false) {
+export async function getPredictionOverview(mode: 'full' | 'history' | 'count' = 'full') {
   const token = await getStoredToken();
   if (!token) return { predictions: [], total_count: 0 };
-  const response = await fetch(`${API_BASE_URL}/predictions/${grouped?'?grouped=1':''}`, {
+  const query = { full: '', history: '?grouped=1&summary=1', count: '?count_only=1' }[mode];
+  const response = await fetch(`${API_BASE_URL}/predictions/${query}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseResponse<{ predictions: PredictionSummary[]; total_count: number }>(response);
@@ -663,7 +682,7 @@ export type ScreeningResult = {
   eligible:boolean;reasons:string[];missing_information:string[];
 };
 export type RecommendationResponse = {prediction_id:number;scene_id:number|null;revision:string;
-  screening:ScreeningResult;status:'available'|'no_matching_project';recommendations:Recommendation[]};
+  screening:ScreeningResult;status:'available'|'no_matching_project';recommendations:Recommendation[];reference_tutorials?:IdeaReference[]};
 
 export async function requestUpcyclingRecommendations(predictionId:number,screeningRevision?:string) {
   const token=await getStoredToken();

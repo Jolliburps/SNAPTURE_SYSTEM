@@ -34,7 +34,9 @@ def endpoint(methods):
             if not user or not user.is_active:return JsonResponse({'detail':'Authentication required.'},status=401)
             if request.method not in methods:return JsonResponse({'detail':'Method not allowed.'},status=405)
             request.actor=user
-            try:return JsonResponse(fn(request,*args,**kwargs))
+            try:
+                result = fn(request, *args, **kwargs)
+                return result if isinstance(result, FileResponse) else JsonResponse(result)
             except Problem as error:return JsonResponse({'detail':error.message},status=error.status)
             except (ValueError,TypeError,ValidationError,OverflowError) as error:return JsonResponse({'detail':str(error)},status=400)
         return wrapped
@@ -76,6 +78,7 @@ def lot_row(lot):
 
 def completion_row(row):
     return {'id':row.pk,'project_id':row.project_id,'name':row.name,'image_url':f'/api/upcycling/media/completion/{row.pk}/',
+            'community_post_id':getattr(getattr(row,'community_post',None),'pk',None),
             'materials':row.materials,'description':row.description,'feedback':row.feedback,'completed_at':row.completed_at.isoformat(),
             'final_assessment':row.final_assessment,
             'verification_status':row.verification_status,'usage':[{'lot_id':u.lot_id,'quantity':u.quantity,'material':u.lot.material} for u in row.usage.select_related('lot')]}

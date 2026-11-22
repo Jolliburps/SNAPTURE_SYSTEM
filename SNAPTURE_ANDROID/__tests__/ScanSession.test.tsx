@@ -1,7 +1,8 @@
 import React from 'react';
 import Renderer from 'react-test-renderer';
-import {Pressable,Text} from 'react-native';
+import {Image,Pressable,ScrollView,Text} from 'react-native';
 import ScanSession from '../src/ScanSession';
+import {MATERIAL_EXAMPLE_PHOTOS} from '../src/MaterialConditionGuide';
 import {createScene,previewScanMaterial} from '../src/api';
 jest.mock('../src/api',()=>({...jest.requireActual('../src/api'),createScene:jest.fn(),previewScanMaterial:jest.fn()}));
 beforeEach(()=>{
@@ -18,6 +19,16 @@ test('the guided scan submits each side and the completed inspection form',async
   expect(JSON.stringify(tree.toJSON())).toContain('Take your main photo');
   expect(JSON.stringify(tree.toJSON())).not.toContain('Photograph your item');
   expect(tree.root.findAllByProps({accessibilityLabel:'Test shutter'})).toHaveLength(0);
+  const instructions=tree.root.findAllByType(ScrollView).find(node=>
+    node.findAllByProps({testID:'material example-viewport'}).length>0);
+  expect(instructions).toBeDefined();
+  expect(instructions?.findAllByProps({accessibilityLabel:'Open camera'})).toHaveLength(0);
+  expect(instructions?.findAllByProps({accessibilityLabel:'Cancel scan'})).toHaveLength(0);
+  const exampleImages=()=>tree.root.findAllByType(Image).filter(node=>Object.values(MATERIAL_EXAMPLE_PHOTOS).includes(node.props.source));
+  expect(exampleImages()).toHaveLength(2);
+  await press('Go to material example page 7');
+  expect(tree.root.findAllByProps({accessibilityLabel:'Go to material example page 7'}).find(node=>node.props.onPress)?.props.accessibilityState.selected).toBe(true);
+  expect(exampleImages().map(node=>node.props.source)).toContain(MATERIAL_EXAMPLE_PHOTOS.dry_untreated_wood_scraps);
   await press('Open camera');
   await press('Test shutter');
   await Renderer.act(()=>tree.root.findAll(n=>typeof n.props.onLayout==='function')[0].props.onLayout({nativeEvent:{layout:{width:300,height:220}}}));

@@ -13,12 +13,13 @@ import json
 class HomePhotoIdeasTests(TestCase):
     def test_separate_home_tutorials_cover_all_materials_without_catalog_id_changes(self):
         self.assertEqual(set(TUTORIALS), set(SCOPE_LABELS))
-        source_ids = {'PET-003', 'HDPE-004', 'PAPER-003', 'CARD-004', 'FABRIC-001', 'COCO-004', 'WOOD-001'}
+        source_ids = {f'{prefix}-{number:03d}' for prefix in ('PET', 'HDPE', 'PAPER', 'CARD', 'FABRIC', 'COCO', 'WOOD')
+                      for number in range(1, 5)} - {'COCO-001', 'COCO-004', 'WOOD-001', 'WOOD-003'}
         entries = [idea for row in public_materials() for idea in row['home_tutorials']]
-        self.assertEqual(len(entries), 7)
+        self.assertEqual(len(entries), 24)
         self.assertEqual({idea['photos']['source_id'] for idea in entries}, source_ids)
         catalog_ids = {entry['id'] for choices in CATALOG.values() for entry in choices}
-        images = missing = 0
+        images = 0
         for idea in entries:
             self.assertTrue(idea['id'].startswith('tutorial:'))
             self.assertNotIn(idea['id'], catalog_ids)
@@ -26,16 +27,12 @@ class HomePhotoIdeasTests(TestCase):
             self.assertEqual(len(idea['steps']), len(idea['photos']['steps']))
             self.assertEqual([p['step_index'] for p in idea['photos']['steps']], list(range(len(idea['steps']))))
             for photo in [idea['photos']['finished'], *idea['photos']['steps']]:
-                if photo['url']:
-                    response = self.client.get(photo['url'])
-                    self.assertEqual(response.status_code, 200)
-                    response.close()
-                    images += 1
-                else:
-                    missing += 1
-                    self.assertEqual(idea['photos']['source_id'], 'COCO-004')
-                    self.assertEqual(photo['source_stage'], 4)
-        self.assertEqual((images, missing), (41, 1))
+                self.assertTrue(photo['url'])
+                response = self.client.get(photo['url'])
+                self.assertEqual(response.status_code, 200)
+                response.close()
+                images += 1
+        self.assertEqual(images, 189)
 
     def test_home_tutorial_cannot_be_started_as_a_scan_project(self):
         user = User.objects.create_user('home-tutorial-test')
