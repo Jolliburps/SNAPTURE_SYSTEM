@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 from PIL import Image
@@ -58,6 +59,128 @@ class FramedScanPolicyTests(SimpleTestCase):
                                 row('computer keyboard',.9,[0,0,1,1],material=None)])
         self.assertEqual(selected['name'], 'paper scrap')
 
+    def test_centered_mirror_outweighs_smaller_background_detections(self):
+        selected = self.select([row('tabletop vanity mirror', .39, [.25,.2,.75,.8], material='unknown_unsupported'),
+                                row('drinking cup or tumbler', .67, [.77,.68,1,1], material='unknown_unsupported'),
+                                row('human hand', .95, [.1,.5,.48,.92], material=None)])
+        self.assertEqual(selected['name'], 'tabletop vanity mirror')
+
+    def test_centered_phone_outweighs_the_wristwatch_on_the_holding_hand(self):
+        selected = self.select([row('mobile phone', .85, [.36,.03,.87,.90], material='unknown_unsupported'),
+                                row('wristwatch', .38, [.13,.51,.32,.85], material=None),
+                                row('human hand', .29, [.21,.01,.90,.83], material=None)])
+        self.assertEqual((selected['name'], selected['detection_status']), ('mobile phone', 'accepted'))
+
+    def test_centered_mouse_is_a_target_but_mouse_at_edge_stays_in_review(self):
+        for box, status in [([.29,.25,.68,.79],'accepted'), ([.01,.04,.2,.5],'review')]:
+            with self.subTest(status=status):
+                selected = self.select([row('computer mouse', .8, box, material=None)])
+                self.assertEqual(selected['detection_status'], status)
+
+    def test_main_photo_disposal_guidance_follows_the_selected_region(self):
+        from .material_preview import screen
+
+        image = Image.new('RGB', (200, 200))
+        cases = [
+            ('plastic sachet', 'out_of_scope', 'residual waste'),
+            ('computer mouse', 'out_of_scope', 'e-waste collection'),
+            ('leftover cooked food', 'out_of_scope', 'biodegradable waste collection'),
+            ('food scraps or fruit peel', 'out_of_scope', 'home compost'),
+            ('banana peel', 'out_of_scope', 'home compost'),
+            ('metal can', 'special_handling', 'sharp metal edges'),
+            ('glass bottle or glass jar', 'special_handling', 'intact glass bottles'),
+            ('broken glass', 'special_handling', 'sturdy, closed container'),
+            ('stuffed toy', 'out_of_scope', 'donating'),
+            ('unfamiliar discarded object', 'photo_review', 'could not be identified'),
+        ]
+        for name, status, copy in cases:
+            with self.subTest(name=name):
+                candidate = row(name, material='unknown_unsupported')
+                with (patch.object(detector, 'detect', return_value=([candidate], False)),
+                      patch('predictions.material_preview.classify_material', return_value={'status':'unavailable'})):
+                    result, selected = screen(image)
+                self.assertEqual(result['status'], status)
+                self.assertIn(copy, result['reason'])
+                self.assertEqual(bool(result.get('compost_candidate')), name in {'leftover cooked food','food scraps or fruit peel','banana peel'})
+                self.assertNotIn('label', result)
+                self.assertEqual(selected['box'], candidate['box'])
+
+    def test_weak_fabric_outline_needs_two_agreeing_material_checks(self):
+        from .material_preview import screen
+
+        image = Image.new('RGB', (200, 200))
+        target = row('towel', .23, [.2,.2,.8,.8], material='fabric_scraps')
+        fabric = {'status':'classified','label':'fabric_scraps','raw_class':'fabric_scraps',
+                  'confidence':.9,'threshold':.7}
+        for guide, expected in [(fabric,'supported'),({**fabric,'confidence':.69},'photo_review'),
+                                ({**fabric,'label':'paper','raw_class':'paper'},'photo_review')]:
+            with (self.subTest(expected=expected, guide=guide),
+                  patch.object(detector, 'detect', return_value=([target], False)),
+                  patch('predictions.material_preview.centered_region', return_value=None),
+                  patch('predictions.material_preview.classify_detected_material', return_value=fabric),
+                  patch('predictions.material_preview.classify_material', return_value=guide)):
+                result, selected = screen(image)
+            self.assertEqual(result['status'],expected)
+            self.assertEqual(selected['box'],target['box'])
+
+    def test_unknown_outline_can_recover_when_center_crop_finds_the_same_box(self):
+        from .material_preview import screen
+
+        unknown = row('unfamiliar discarded object', .5, [.2,.2,.8,.8], material='unknown_unsupported')
+        cardboard = row('open cardboard box', .6, [.22,.22,.78,.78], material='cardboard',
+                        detection_status='accepted')
+        evidence = {'status':'classified','label':'cardboard','raw_class':'cardboard',
+                    'confidence':.9,'threshold':.7}
+        with (patch.object(detector, 'detect', return_value=([unknown], False)),
+              patch('predictions.material_preview.centered_region', return_value=cardboard),
+              patch('predictions.material_preview.classify_detected_material', return_value=evidence),
+              patch('predictions.material_preview.classify_material', return_value=evidence)):
+            result, selected = screen(Image.new('RGB', (200, 200)))
+        self.assertEqual(result['status'],'supported')
+        self.assertEqual(result['label'],'cardboard')
+        self.assertEqual(selected['box'],cardboard['box'])
+
+    def test_unknown_outline_needs_agreement_between_guide_and_wider_crop_for_cardboard(self):
+        from .material_preview import screen
+
+        unknown = row('unfamiliar discarded object', .5, material='unknown_unsupported')
+        cardboard = {'status':'classified','label':'cardboard','raw_class':'cardboard',
+                     'confidence':.86,'threshold':.7}
+        for wider, expected in [(cardboard,'supported'),({**cardboard,'confidence':.79},'photo_review')]:
+            with (self.subTest(expected=expected),
+                  patch.object(detector, 'detect', return_value=([unknown], False)),
+                  patch('predictions.material_preview.centered_region', return_value=None),
+                  patch('predictions.material_preview.classify_material', side_effect=[cardboard,wider])):
+                result, _ = screen(Image.new('RGB', (200, 200)))
+            self.assertEqual(result['status'],expected)
+
+    def test_weak_plastic_outline_can_offer_code_confirmation_without_an_ai_label(self):
+        from .material_preview import screen
+        target = row('plastic detergent bottle', .23, [.2,.2,.8,.8], material='unknown_unsupported')
+        material = {'status':'classified','label':'hdpe_containers','raw_class':'hdpe_containers',
+                    'confidence':.9,'threshold':.7}
+        with (patch.object(detector, 'detect', return_value=([target], False)),
+              patch('predictions.material_preview.centered_region', return_value=None),
+              patch('predictions.material_preview.classify_detected_material', return_value=material),
+              patch('predictions.material_preview.classify_material', return_value={'status':'unavailable'})):
+            result, selected = screen(Image.new('RGB', (200, 200)))
+        self.assertEqual(result['status'],'photo_review')
+        self.assertIn('recycling code',result['reason'])
+        self.assertNotIn('label',result)
+        self.assertEqual(result['crop_scores'],[{'label':'hdpe_containers','score':.9}])
+        self.assertEqual(selected['detection_status'],'review')
+
+    def test_paper_retake_check_flags_clipped_edges_not_a_contrived_fold_shape(self):
+        from PIL import ImageDraw
+        from .material_preview import paper_photo_issue
+        flat = Image.new('RGB', (200, 200), 'black')
+        ImageDraw.Draw(flat).rectangle((47,47,153,153), fill='white')
+        self.assertEqual(paper_photo_issue(flat, [.23,.23,.77,.77]), '')
+        folded_or_occluded = Image.new('RGB', (200, 200), 'black')
+        ImageDraw.Draw(folded_or_occluded).polygon([(47,47),(105,47),(105,105),(153,105),(153,153),(47,153)], fill='white')
+        self.assertEqual(paper_photo_issue(folded_or_occluded, [.23,.23,.77,.77]), '')
+        self.assertIn('cut off', paper_photo_issue(flat, [0,.23,.77,.77]))
+
     def test_person_overlapping_fabric_does_not_block_target_crop(self):
         selected = self.select([row('cloth or fabric scrap',.8,material='fabric_scraps'),
                                 row('person',.7,[0,0,1,1],material=None)], faces_present=True)
@@ -80,6 +203,22 @@ class FramedScanPolicyTests(SimpleTestCase):
     def test_weak_target_can_be_checked_but_is_not_a_reliable_detection(self):
         selected = self.select([row(score=.13)])
         self.assertEqual(selected['detection_status'], 'review')
+
+    def test_uncertain_full_frame_retries_tiles_and_uses_stronger_supported_region(self):
+        from .material_preview import screen
+        image = Image.new('RGB', (800, 800))
+        weak = row(score=.32, box=[.2,.2,.8,.8], detection_status='review')
+        strong = row(score=.82, box=[.25,.2,.75,.8], detection_status='accepted')
+        evidence = {'status':'classified','label':'paper','raw_class':'paper','confidence':.92,'threshold':.7}
+        with (patch.object(detector, 'detect', side_effect=[([weak], False), ([strong], False)]) as detect,
+              patch('predictions.material_preview.centered_region', return_value=None),
+              patch('predictions.material_preview.classify_detected_material', return_value=evidence),
+              patch('predictions.material_preview.classify_material', return_value=evidence)):
+            result, selected = screen(image)
+        self.assertEqual(result['status'], 'supported')
+        self.assertEqual(selected['score'], .82)
+        self.assertEqual(detect.call_count, 2)
+        self.assertTrue(detect.call_args_list[1].kwargs['tiled'])
 
     def test_person_query_survives_a_higher_fabric_query_in_same_patch(self):
         import torch

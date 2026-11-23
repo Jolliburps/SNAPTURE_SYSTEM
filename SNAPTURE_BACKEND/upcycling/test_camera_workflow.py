@@ -112,6 +112,12 @@ class CameraWorkflowTests(TestCase):
         from core.project_sizes import CATALOG_FIT, estimated_dimensions
         self.assertEqual(set(CATALOG_FIT),{idea['id'] for ideas in CATALOG.values() for idea in ideas})
         self.assertEqual(estimated_dimensions('paper','A4'),{'length':297,'width':210})
+        letter_inches = estimated_dimensions('paper','11 x 8.5 in')
+        self.assertAlmostEqual(letter_inches['length'], 279.4)
+        self.assertAlmostEqual(letter_inches['width'], 215.9)
+        self.assertEqual(estimated_dimensions('coconut_shells','4 in'),{'diameter':101.6})
+        self.assertEqual(estimated_dimensions('dry_untreated_wood_scraps','10 x 4 x 1 in'),
+                         {'length':254,'width':101.6,'thickness':25.4})
         self.assertEqual(estimated_dimensions('cardboard','18 × 12 cm'),{'length':180,'width':120})
         details=self.record.image_quality['scan_details']
         details.update(condition_policy='inspection-first-v1',inspection_report='none_seen',approximate_size='8 × 6 cm')
@@ -130,6 +136,18 @@ class CameraWorkflowTests(TestCase):
         self.assertNotIn('length in mm',ideas()['cardboard_organizer']['missing_information'])
         self.assertNotIn('width in mm',ideas()['cardboard_organizer']['missing_information'])
         self.assertEqual(suggestions(self.record)['fact_sources']['dimensions'],'item_details')
+
+    def test_bottle_measurement_units_keep_weight_separate_from_capacity(self):
+        from core.project_sizes import estimated_dimensions
+
+        for material in ('pete_bottles', 'hdpe_containers'):
+            with self.subTest(material=material):
+                self.assertEqual(estimated_dimensions(material, '500 mL'), {'capacity': 500})
+                self.assertEqual(estimated_dimensions(material, '1.5 L'), {'capacity': 1500})
+                self.assertAlmostEqual(estimated_dimensions(material, '16 US fl oz')['capacity'], 473.176473)
+                self.assertEqual(estimated_dimensions(material, '150 g'), {'weight': 150})
+                self.assertEqual(estimated_dimensions(material, '0.2 kg'), {'weight': 200})
+                self.assertEqual(estimated_dimensions(material, '500'), {})
 
     def test_small_hdpe_never_pools_capacity_to_fit_scoop(self):
         self.record.decision='hdpe_containers'
@@ -379,6 +397,110 @@ class CameraWorkflowTests(TestCase):
         self.record.image_quality['visual_assessment']['observations'][-1]['value']='mold'
         self.record.save()
         self.assertEqual(verdict(self.record)['code'],'for_disposal')
+
+    def test_stained_paper_batch_matches_only_separated_clean_sheets(self):
+        from .scan_sessions import classification
+        self.record.decision='paper'
+        self.record.quantity=7
+        self.record.image_quality.update(
+            scan_details={'mode':'batch','quantity':10,'approximate_size':'A4',
+                          'condition_policy':'visible-inspection-v2','inspection_report':'concern_photo','usable_quantity':7},
+            workflow={'inspection_confirmed':True,'usable_quantity':7},
+            visual_assessment={'status':'unavailable','validated':False},
+            result_snapshot={'classification':{'kind':'disposal','basis':'visible_stain'}})
+        self.record.save()
+        AdditionalView.objects.create(prediction=self.record,view='side',request_id='paper_stain',
+                                      observations={'purpose':'closeup','condition':{'paper_screen':'visible_stain'}})
+        result=suggestions(self.record)
+        self.assertEqual(result['facts']['quantity'],7)
+        self.assertEqual(result['facts']['dimensions'],{'length':297,'width':210})
+        self.assertEqual(classification(self.record)['kind'],'supported')
+        self.assertEqual(result['verdict']['batch_warning'],{'usable':7,'excluded':3})
+        saved=self.client.get(f'/api/upcycling/predictions/{self.record.pk}/result/',**self.auth).json()
+        self.assertEqual(saved['snapshot']['classification']['kind'],'disposal')
+        self.assertEqual(saved['current_batch']['classification']['kind'],'supported')
+        self.record.previous_contents='Chemical or cleaning product'
+        self.assertEqual(classification(self.record)['kind'],'hazardous')
+        self.record.previous_contents=''
+        self.record.image_quality['workflow']['usable_quantity']=0
+        self.assertEqual(classification(self.record)['kind'],'disposal')
+
+    def test_supported_material_batches_can_exclude_affected_pieces(self):
+        sizes={'paper':'A4','cardboard':'20 x 10 cm','pete_bottles':'500 mL',
+               'hdpe_containers':'1 L','fabric_scraps':'25 x 15 cm',
+               'dry_untreated_wood_scraps':'30 x 8 x 2 cm','coconut_shells':'10 cm'}
+        self.record.quantity=7
+        self.record.image_quality.update(
+            scan_details={'mode':'batch','quantity':10,'condition_policy':'visible-inspection-v2',
+                          'inspection_report':'concern_photo','usable_quantity':7},
+            workflow={'inspection_confirmed':True,'usable_quantity':7},
+            visual_assessment={'status':'unavailable','validated':False})
+        view=AdditionalView.objects.create(prediction=self.record,view='side',request_id='batch_defect')
+        for material,size in sizes.items():
+            with self.subTest(material=material):
+                self.record.decision=material
+                self.record.image_quality['scan_details']['approximate_size']=size
+                self.record.image_quality['material_prediction']={**self.material,'label':material,'raw_class':material}
+                for field,value in [('visible_contamination','suspicious stain'),('visible_contamination','ordinary dirt'),
+                                    ('damage','major damage')]:
+                    view.observations={'purpose':'closeup','condition':{'status':'available','validated':True,
+                                       'observations':[{'field':field,'value':value,'certainty':'clear'}]}}
+                    view.save(update_fields=['observations'])
+                    self.assertEqual(verdict(self.record)['code'],'suitable')
+                    self.assertEqual(verdict(self.record)['batch_warning'],{'usable':7,'excluded':3})
+                    self.assertEqual(suggestions(self.record)['facts']['quantity'],7)
+                view.observations['condition']['observations'].append({'field':'wet_appearance','value':'wet','certainty':'clear'})
+                view.save(update_fields=['observations'])
+                self.assertEqual(verdict(self.record)['code'],'condition_review')
+                view.observations['condition']['observations'].append({'field':'visible_contamination','value':'suspected mold','certainty':'clear'})
+                view.save(update_fields=['observations'])
+                self.assertEqual(verdict(self.record)['code'],'for_disposal')
+
+    def test_supported_materials_route_closeups_and_none_without_followup(self):
+        self.record.condition = ''
+        details = self.record.image_quality['scan_details']
+        details.update(condition_policy='visible-inspection-v2', inspection_report='concern_photo')
+        self.record.image_quality.update(visual_assessment={'status':'unavailable','validated':False},
+                                         workflow={'inspection_confirmed':True,'usable_quantity':25})
+        view = AdditionalView.objects.create(prediction=self.record, view='side', request_id='condition_routes')
+        cases = [
+            ('none visible','suitable'),
+            ('ordinary dirt','requires_preparation'),
+            ('suspicious stain','for_disposal'),
+            ('suspected mold','for_disposal'),
+            ('uncertain','condition_review'),
+        ]
+        for label in CATALOG:
+            self.record.decision = label
+            for observed, expected in cases:
+                with self.subTest(label=label, observed=observed):
+                    details['inspection_report'] = 'concern_photo'
+                    view.observations = {'purpose':'closeup','condition':{
+                        'status':'available', 'validated':True,
+                        'observations':[{'field':field,'value':value,
+                                         'certainty':'uncertain' if value=='uncertain' else 'clear'}
+                                        for field,value in {'damage':'none visible','wet_appearance':'dry',
+                                                            'visible_contamination':observed}.items()],
+                    }}
+                    view.save(update_fields=['observations'])
+                    decision = verdict(self.record)
+                    self.assertEqual(decision['code'], expected)
+                    if expected != 'suitable':
+                        self.assertNotIn('required_input', decision)
+            details['inspection_report'] = 'none_seen'
+            self.assertEqual(verdict(self.record)['code'], 'suitable')
+
+    def test_clean_scan_with_too_few_pieces_suggests_keeping_them(self):
+        self.record.decision = 'pete_bottles'
+        self.record.quantity = 1
+        self.record.image_quality['scan_details'].update(
+            mode='single', quantity=1, approximate_size='250 mL',
+            condition_policy='visible-inspection-v2', inspection_report='none_seen')
+        self.record.image_quality.update(visual_assessment={'status':'unavailable','validated':False},
+                                         workflow={'inspection_confirmed':True,'usable_quantity':1})
+        result = suggestions(self.record)
+        self.assertFalse(result['items'])
+        self.assertEqual(result['verdict']['title'], 'Keep it for a future project')
 
     def test_capability_uses_latest_complete_reassessment(self):
         from .assessment import visual_summary

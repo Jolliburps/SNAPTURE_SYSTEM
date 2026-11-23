@@ -53,7 +53,7 @@ MATERIALS = {
         "disposal": "Place unusable pieces in the appropriate local waste stream; do not burn them.",
     },
     "paper": {
-        "title": "Paper",
+        "title": "Paper sheets",
         "short_title": "Paper",
         "description": "Clean, dry paper material that may be reused for crafts or recycled locally.",
         "examples": ["Office paper", "School paper", "Paper bags"],

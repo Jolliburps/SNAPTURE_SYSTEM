@@ -2,7 +2,7 @@ import React from 'react';
 import Renderer from 'react-test-renderer';
 import { Text } from 'react-native';
 import App from '../App';
-import { createScene, createPrediction, getScene, type ScanScene } from '../src/api';
+import { createScene, createPrediction } from '../src/api';
 import * as api from '../src/api';
 import * as cameraApi from 'react-native-vision-camera';
 import {launchImageLibrary} from 'react-native-image-picker';
@@ -19,7 +19,8 @@ jest.mock('../src/api', () => ({
   getPredictionOverview: jest.fn().mockResolvedValue({ predictions: [], total_count: 0 }),
   listProjects: jest.fn().mockResolvedValue([]), listSavedPredictions: jest.fn().mockResolvedValue([]),
   createScene: jest.fn(), createPrediction: jest.fn(), getScene: jest.fn(),
-  previewScanMaterial:jest.fn().mockResolvedValue({status:'supported',label:'cardboard',reason:'Matches a supported material.'}),
+  previewScanMaterial:jest.fn(),
+  checkScanView:jest.fn().mockResolvedValue({status:'view_ready'}),
   preparePrivatePreview:jest.fn().mockResolvedValue({preview_uri:'data:image/jpeg;base64,cHJvdGVjdGVk',faces_blurred:0,version:'face-v1'}),
 }));
 
@@ -32,39 +33,31 @@ beforeEach(() => {
   (api.listSavedPredictions as jest.Mock).mockResolvedValue([]);
 });
 
-test.each([1,2])('camera sends one framed-item request and keeps legacy result compatibility (%i)', async count => {
-  const scene = { id: 5, width: 200, height: 200, image_url: '/test-scene.jpg', status: 'complete', quality: { flags: [] }, items: Array.from({ length: Number(count) }, (_, index) => ({ id: index+1, name: 'paper scrap', score: .7, box: [.1+index*.3,.1,.3+index*.3,.4], suggested_group: 'recyclable', route: { key: 'review', label: 'Needs review', reason: 'Confirm the material.' }, prediction: { id: index+1, decision:'paper', image_url: null, title: 'Paper', recommendation_choices: [], assessment: { material: { label:'paper', status: 'needs_confirmation' }, missing_information: [], segregation: { status: 'needs_information', instructions: [] } } } })) } as unknown as ScanScene;
-  (createScene as jest.Mock).mockResolvedValue({ scene }); (getScene as jest.Mock).mockResolvedValue({ scene });
+test('the live shutter passes the square frame to the main material check', async () => {
+  (api.previewScanMaterial as jest.Mock).mockResolvedValueOnce({status:'supported',label:'cardboard',
+    reason:'Matches a supported material.',capture_plan:{views:['back','side'],inside:true}});
   let tree!: Renderer.ReactTestRenderer;
   await Renderer.act(async () => { tree = Renderer.create(<App />); });
-  const press = async (label: string) => { const node = tree.root.findAllByProps({ accessibilityLabel: label }).find(item=>typeof item.props.onPress==='function'); expect(node).toBeDefined(); await Renderer.act(async () => { await node?.props.onPress(); }); };
+  const press = async (label:string) => {
+    const control = tree.root.findAllByProps({accessibilityLabel:label}).find(node=>node.props.onPress);
+    expect(control).toBeDefined();
+    await Renderer.act(async()=>control!.props.onPress());
+  };
   await press('Camera');
   await press('Open camera');
-  let json = JSON.stringify(tree.toJSON());
-  expect(json).not.toContain('Single item'); expect(json).not.toContain('Mixed items');
-  expect(json).toContain('Show the whole item');
-  const camera = tree.root.findAll(node=>typeof node.props.onStarted==='function')[0];
-  await Renderer.act(async () => { camera.props.onStarted(); });
-  await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Camera framing area'}).find(node=>node.props.onLayout)!.props.onLayout({nativeEvent:{layout:{width:400,height:600}}}));
+  expect(JSON.stringify(tree.toJSON())).toContain('Center the whole item inside the camera guide.');
+  await Renderer.act(()=>tree.root.findAll(node=>typeof node.props.onStarted==='function')[0].props.onStarted());
+  await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Camera framing area'})
+    .find(node=>node.props.onLayout)!.props.onLayout({nativeEvent:{layout:{width:400,height:600}}}));
+  expect(tree.root.findAllByProps({accessibilityLabel:'Single-item scan border'}).length).toBeGreaterThan(0);
   await press('Take photo');
-  await press('Continue to item details');
-  await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Approximate size'}).find(n=>n.props.onChangeText)!.props.onChangeText('20 x 10 cm'));
-  await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Physical-item quantity'}).find(n=>n.props.onChangeText)!.props.onChangeText('1'));
-  await press('None');
-  await press('No chemical contact known');
-  await press('Review scan');
-  json = JSON.stringify(tree.toJSON()); expect(json).toContain('Check detected items');
-  expect(tree.root.findAllByProps({accessibilityLabel:'Select box 1'})[0].props.accessibilityState.checked).toBe(false);
-  await press('Select box 1');
-  expect(tree.root.findAllByProps({accessibilityLabel:'Select box 1'})[0].props.accessibilityState.checked).toBe(true);
-  expect(tree.root.findAllByProps({accessibilityLabel:'Discard item 1'})).toHaveLength(0);
-  expect(tree.root.findAllByProps({accessibilityLabel:'Keep item 1'})).toHaveLength(0);
-  expect(tree.root.findAllByProps({accessibilityLabel:'Recycle / upcycle item 1'})).toHaveLength(0);
-  expect(tree.root.findAllByProps({accessibilityLabel:'Review item 1'})).toHaveLength(0);
-  expect(createScene).toHaveBeenCalled(); expect(createPrediction).not.toHaveBeenCalled();
-  expect((createScene as jest.Mock).mock.calls[0][2]).toEqual({aspect:400/600,x:.1,y:140/600,width:.8,height:320/600});
-  expect((createScene as jest.Mock).mock.calls[0][3]).toBe(true);
-  await Renderer.act(async () => { tree.unmount(); });
+  expect(api.previewScanMaterial).toHaveBeenCalledWith(expect.any(String),
+    {aspect:400/600,x:.1,y:140/600,width:.8,height:320/600});
+  await press('Photograph the other sides');
+  expect(tree.root.findAllByProps({accessibilityLabel:'Continue to item details'}).find(node=>node.props.onPress)?.props.disabled).toBe(true);
+  expect(createScene).not.toHaveBeenCalled();
+  expect(createPrediction).not.toHaveBeenCalled();
+  await Renderer.act(()=>tree.unmount());
 });
 
 test('flash status is hidden initially, lasts 2.5 seconds after taps and resets its timer', async () => {
@@ -101,24 +94,23 @@ test('flash status is hidden initially, lasts 2.5 seconds after taps and resets 
   } finally { device.mockRestore(); jest.useRealTimers(); }
 });
 
-test.each([false,true])('gallery keeps its reviewed center-square crop and handles a multiple-item retake (error=%s)',async fail=>{
-  const scene={id:51,width:200,height:200,image_url:'/crop.jpg',single_item:{enabled:true},status:'complete',quality:{flags:[]},items:[]} as unknown as ScanScene;
+test.each(['supported','photo_review','out_of_scope'])('gallery submits the square crop and routes %s results', async status=>{
   (launchImageLibrary as jest.Mock).mockImplementationOnce((_options,callback)=>callback({assets:[{uri:'file:///gallery.jpg'}]}));
-  if(fail)(createScene as jest.Mock).mockRejectedValueOnce(new Error('More than one item was found inside the border. Retake with one whole item inside it.'));
-  else (createScene as jest.Mock).mockResolvedValueOnce({scene});
-  (getScene as jest.Mock).mockResolvedValue({scene});
-  let tree!:Renderer.ReactTestRenderer;
+  (api.previewScanMaterial as jest.Mock).mockResolvedValueOnce({
+    status,label:'paper',reason:'Test photo outcome.',
+    ...(status==='supported'?{capture_plan:{views:['back'],inside:false}}:{}),
+  });
+  let tree!: Renderer.ReactTestRenderer;
   await Renderer.act(async()=>{tree=Renderer.create(<App/>);});
-  const press=async(label:string)=>Renderer.act(async()=>{await tree.root.findAllByProps({accessibilityLabel:label}).find(node=>node.props.onPress)!.props.onPress();});
+  const press=async(label:string)=>Renderer.act(async()=>tree.root.findAllByProps({accessibilityLabel:label}).find(node=>node.props.onPress)!.props.onPress());
   await press('Camera');await press('Open camera');await press('Open gallery');
-  await press('Continue to item details');
-  expect(JSON.stringify(tree.toJSON())).toContain('Item details');
-  await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Approximate size'}).find(n=>n.props.onChangeText)!.props.onChangeText('20 x 10 cm'));
-  await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:'Physical-item quantity'}).find(n=>n.props.onChangeText)!.props.onChangeText('1'));
-  await press('None');
-  await press('No chemical contact known');
-  await press('Review scan');
-  expect(createScene).toHaveBeenLastCalledWith('file:///gallery.jpg',expect.any(String),{aspect:1,x:0,y:0,width:1,height:1},true,{primaryView:'front',views:[],details:{mode:'single',quantity:1,approximate_size:'20 x 10 cm',inspection_report:'none_seen',previous_contents:'No chemical contact known',condition_policy:'inspection-first-v1'}});
-  expect(JSON.stringify(tree.toJSON())).toContain(fail?'More than one item was found':'Check framed item');
+  expect(api.previewScanMaterial).toHaveBeenCalledWith('file:///gallery.jpg',{aspect:1,x:0,y:0,width:1,height:1});
+  const result=JSON.stringify(tree.toJSON());
+  expect(result).toContain(status==='supported'?'Photograph the other sides':status==='photo_review'?'Photo Needs Review':'For Disposal');
+  if(status==='photo_review'){
+    await press('Choose material without a photo');
+    expect(JSON.stringify(tree.toJSON())).toContain('Choose a material');
+  }
+  expect(createScene).not.toHaveBeenCalled();
   await Renderer.act(()=>tree.unmount());
 });

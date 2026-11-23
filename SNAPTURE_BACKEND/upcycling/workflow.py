@@ -7,7 +7,53 @@ MATERIAL_RULE = 'main-photo-with-corroboration-v1'
 MATERIAL_MINIMUM = .7
 RESIN_MARKS = {'pete_bottles': 'PET/PETE code 1', 'hdpe_containers': 'HDPE code 2'}
 INSPECTION_POLICY = 'inspection-first-v1'
-CONCERN_TYPES = ('minor_damage', 'dirt', 'wet', 'contamination', 'unknown')
+VISIBLE_INSPECTION_POLICY = 'visible-inspection-v2'
+INSPECTION_POLICIES = {INSPECTION_POLICY, VISIBLE_INSPECTION_POLICY}
+CONCERN_TYPES = ('minor_damage', 'dirt', 'wet', 'stain', 'contamination', 'unknown')
+
+def has_visible_stain(record, evidence):
+    return any(
+        (record.decision == 'paper' and entry.get('paper_screen') == 'visible_stain')
+        or (entry.get('validated') and any(
+            row.get('certainty') == 'clear' and row.get('field') == 'visible_contamination'
+            and str(row.get('value', '')).lower() == 'suspicious stain'
+            for row in entry.get('observations', [])
+        ))
+        for entry in evidence
+    )
+
+
+def separated_batch_count(record, evidence):
+    quality = record.image_quality or {}
+    details = quality.get('scan_details') or {}
+    workflow = quality.get('workflow') or {}
+    count = workflow.get('usable_quantity')
+    total = details.get('quantity')
+    reported = details.get('usable_quantity')
+    if (record.decision in SCOPE_LABELS and details.get('condition_policy') == VISIBLE_INSPECTION_POLICY
+            and details.get('mode') == 'batch' and details.get('inspection_report') == 'concern_photo'
+            and workflow.get('inspection_confirmed') and not workflow.get('reassessment_view_id') and type(count) is int
+            and type(total) is int and type(reported) is int and 0 < count <= reported < total
+            and (details.get('reported_concern') == 'stain' or has_visible_stain(record, evidence) or any(
+                view.observations.get('purpose') == 'closeup'
+                and any(is_separable_defect(row) for row in view.observations.get('condition', {}).get('observations', []))
+                and view.observations.get('condition', {}).get('validated')
+                for view in (record.additional_views.all() if record.pk else [])
+            ))):
+        return count
+    return None
+
+
+def is_separable_defect(row):
+    if row.get('certainty') != 'clear':
+        return False
+    value = str(row.get('value', '')).lower()
+    return (
+        (row.get('field') == 'visible_contamination' and value in {'ordinary dirt','removable dirt','dirt','dust','suspicious stain'})
+        or (row.get('field') == 'damage' and value in {'major damage','minor tears or creases'})
+        or (row.get('field') == 'deformation' and value in {'deformed','creased'})
+        or (row.get('field') == 'structural_appearance' and value == 'damaged appearance')
+    )
 
 
 def reported_resin_label(evidence, mark):
@@ -22,7 +68,7 @@ def enabled(record):
 
 
 def inspection_first(record):
-    return enabled(record) and ((record.image_quality or {}).get('scan_details') or {}).get('condition_policy') == INSPECTION_POLICY
+    return enabled(record) and ((record.image_quality or {}).get('scan_details') or {}).get('condition_policy') in INSPECTION_POLICIES
 
 
 def scan_details(raw):
@@ -48,6 +94,8 @@ def scan_details(raw):
             raise ValueError('Choose None or submit a close-up for automatic assessment.')
         if value['mode'] != ('batch' if value['quantity'] > 1 else 'single'):
             raise ValueError('Scan mode must match the number of items entered.')
+    if value.get('condition_policy') == VISIBLE_INSPECTION_POLICY:
+        value = {key: item for key, item in value.items() if key != 'previous_contents'}
     if 'previous_contents' in value:
         from core.assessment import CONTENTS
         if not value.get('inspection_report') or value['previous_contents'] not in CONTENTS:
@@ -59,12 +107,16 @@ def scan_details(raw):
             or value['mode'] != 'batch' or type(value['usable_quantity']) is not int
             or not 0 <= value['usable_quantity'] <= value['quantity']):
         raise ValueError('Enter a usable batch count between zero and the original quantity.')
+    if value.get('reported_concern') == 'stain' and value.get('usable_quantity') == value['quantity']:
+        raise ValueError('Leave stained pieces out of the number you can use.')
     if 'condition_policy' in value:
         report = value.get('inspection_report')
         concern = value.get('reported_concern')
-        if value['condition_policy'] != INSPECTION_POLICY or not report or 'previous_contents' not in value:
+        if (value['condition_policy'] not in INSPECTION_POLICIES or not report
+                or (value['condition_policy'] == INSPECTION_POLICY and 'previous_contents' not in value)):
             raise ValueError('Complete the item inspection before reviewing the scan.')
-        if report == 'concern_photo' and (concern not in CONCERN_TYPES
+        unclassified_photo = value['condition_policy'] == VISIBLE_INSPECTION_POLICY and concern is None
+        if report == 'concern_photo' and ((not unclassified_photo and concern not in CONCERN_TYPES)
                 or (value['mode'] == 'batch' and 'usable_quantity' not in value)
                 or (concern == 'wet' and 'moisture_cause' not in value)):
             raise ValueError('Report the photographed concern and the usable count for a batch.')
@@ -72,7 +124,7 @@ def scan_details(raw):
             raise ValueError('Report only concerns identified during inspection.')
     elif 'reported_concern' in value:
         raise ValueError('Use the item inspection to report a concern.')
-    if 'capture_mode' in value and (value['capture_mode'] not in ('all-sides-v1','material-guided-v1') or value.get('condition_policy')!=INSPECTION_POLICY):
+    if 'capture_mode' in value and (value['capture_mode'] not in ('all-sides-v1','material-guided-v1') or value.get('condition_policy') not in INSPECTION_POLICIES):
         raise ValueError('Use the guided inspection with the required photos.')
     return {**value, 'approximate_size': value['approximate_size'].strip()}
 
@@ -102,7 +154,9 @@ def combine_material(record):
                 if view.observations.get('purpose') not in {'closeup','interior'}]
     resin_label = reported_resin_label(primary, (record.answers or {}).get('resin_mark'))
     main_label = resin_label or accepted_material(primary)
-    corroborating_labels = {label for row in evidence if (label := accepted_material(row))}
+    visible_only = (quality.get('scan_details') or {}).get('condition_policy') == VISIBLE_INSPECTION_POLICY
+    corroborating_labels = {label for row in evidence if (label := accepted_material(row))
+                           and (not visible_only or label == main_label or row['confidence'] >= .90)}
     conflict = bool(main_label and corroborating_labels - {main_label})
     score = primary.get('confidence', 0)
     if type(score) not in (int, float) or not 0 <= score <= 1:
@@ -203,6 +257,10 @@ def verdict(record, projects=None):
     if facts.get('moisture_cause') in {'Oil', 'Chemical'}:
         return result('for_disposal', 'For Disposal / Special Handling', 'Oil or chemical moisture was reported.', 'Keep this material out of the activity and seek appropriate handling guidance.')
     evidence = [quality.get('visual_assessment', {}), *[v.observations.get('condition', {}) for v in (record.additional_views.all() if record.pk else [])]]
+    visible_policy = (quality.get('scan_details') or {}).get('condition_policy') == VISIBLE_INSPECTION_POLICY
+    reported_stain = (quality.get('scan_details') or {}).get('reported_concern') == 'stain'
+    stained = visible_policy and (reported_stain or has_visible_stain(record, evidence))
+    separated = separated_batch_count(record, evidence)
     if guided:
         evidence = [e for e in evidence if e.get('validated')]
     all_clear = [o for e in evidence for o in e.get('observations', []) if o.get('certainty') == 'clear']
@@ -211,6 +269,17 @@ def verdict(record, projects=None):
     review = material_review(record, facts)
     if review:
         return result('unsupported', *review)
+    if separated:
+        closeups = [view.observations.get('condition', {}) for view in (record.additional_views.all() if record.pk else [])
+                    if view.observations.get('purpose') == 'closeup']
+        evidence = [{**entry, 'observations': [row for row in entry.get('observations', []) if not is_separable_defect(row)]}
+                    if entry in closeups else entry for entry in evidence]
+        decision = inspection_verdict(record, facts, workflow, evidence, projects, result, separated_batch=True)
+        return {**decision, 'batch_warning': {'usable': separated, 'excluded': quality['scan_details']['quantity'] - separated}}
+    if stained:
+        return result('for_disposal', 'For Disposal', 'You reported a stain on this material.' if reported_stain else 'A suspicious stain is visible in the photo.',
+                      'Keep the stained piece separate. Ask your barangay how to dispose of it safely.',
+                      basis='visible_stain')
     reassessment=workflow.get('reassessment_view_id')
     if reassessment:
         updated=record.additional_views.filter(pk=reassessment).first()
@@ -256,10 +325,26 @@ def verdict(record, projects=None):
     return result('suitable', 'Suitable for Upcycling', 'The available evidence meets the assessed requirements.', 'Choose a matching project and follow its instructions. This is not safety or strength certification.')
 
 
-def inspection_verdict(record, facts, workflow, evidence, projects, result):
-    from .assessment import comparable_observation_values
+def visible_concern(evidence):
+    clear_values = {
+        'damage': {'none', 'none visible', 'no', 'no visible damage'},
+        'deformation': {'none', 'none visible', 'no'},
+        'visible_contamination': {'none', 'none visible', 'no', 'clean'},
+        'structural_appearance': {'intact', 'intact appearance'},
+        'wet_appearance': {'dry', 'no'},
+    }
+    return evidence.get('validated') and any(
+        row.get('certainty') == 'clear' and row.get('field') in clear_values
+        and str(row.get('value', '')).lower() not in clear_values[row['field']]
+        for row in evidence.get('observations', [])
+    )
+
+
+def inspection_verdict(record, facts, workflow, evidence, projects, result, *, separated_batch=False):
+    from .assessment import clear_closeup_screen, comparable_observation_values
 
     details = record.image_quality['scan_details']
+    visible_only = details.get('condition_policy') == VISIBLE_INSPECTION_POLICY
     concern = details.get('reported_concern')
     reassessed = bool(workflow.get('preparation_completed') and workflow.get('reassessed'))
     clear = [(o.get('field'), str(o.get('value', '')).lower()) for e in evidence if e.get('validated')
@@ -267,9 +352,31 @@ def inspection_verdict(record, facts, workflow, evidence, projects, result):
     def review(reason, action, required_input=None):
         return result('condition_review', 'Condition Needs Review', reason, action, required_input=required_input)
 
-    if ('visible_contamination', 'suspicious stain') in clear or (concern == 'unknown' and not facts.get('condition')):
-        return review('The photographed concern is unidentified.', 'Keep the affected pieces aside and clarify the concern before reuse.', 'exposure_and_closeup')
-    if facts.get('previous_contents') not in {'Water or beverage','Food or oil','No chemical contact known'}:
+    photographed = visible_only and details['inspection_report'] == 'concern_photo'
+    known_cleaning = concern == 'dirt' or workflow.get('preparation_required')
+    dirt_visible = any(field == 'visible_contamination' and value in {'ordinary dirt','removable dirt','dirt','dust'} for field,value in clear)
+    wet_visible = any(field == 'wet_appearance' and value in {'wet','damp','visible moisture','yes'} for field,value in clear)
+    if photographed and not reassessed and not separated_batch:
+        if dirt_visible or known_cleaning or facts.get('moisture_cause') == 'Water':
+            action = ('Set the affected pieces aside. Let damp pieces dry. Use only clean, dry areas that remain undamaged.'
+                      if record.decision in {'paper','cardboard'} else
+                      'Remove known dirt or cooking oil, then let the item dry completely before reuse.')
+            action += ' Scan it again after preparation if you want to check it for a project.'
+            return result('requires_preparation','Clean and dry first','The affected item needs preparation.',action)
+        if wet_visible or concern == 'wet':
+            return result('condition_review', 'Keep it aside', 'The photo shows moisture of an unknown cause.',
+                          'Keep the item separate before reuse.')
+        closeups_clear = concern or clear_closeup_screen(record.additional_views.all() if record.pk else [])
+        if not closeups_clear or not facts.get('condition') or (not concern and facts.get('condition') == 'Damaged or cracked'):
+            return result('condition_review', 'Keep it aside', 'The close-up did not show enough to recommend upcycling.',
+                          'Keep the item separate. You can rescan with a clear close-up in good light.')
+
+    if (visible_only and details['inspection_report'] == 'none_seen' and not reassessed
+            and any(visible_concern(photo) for photo in evidence)):
+        return review('A submitted photo shows a concern that conflicts with None.', 'Review the saved photos and keep the affected item aside before reuse.')
+    if not separated_batch and (('visible_contamination', 'suspicious stain') in clear or (concern == 'unknown' and not facts.get('condition'))):
+        return review('The photographed concern is unidentified.', 'Keep the affected pieces aside and clarify the concern before reuse.', 'closeup' if visible_only else 'exposure_and_closeup')
+    if not visible_only and facts.get('previous_contents') not in {'Water or beverage','Food or oil','No chemical contact known'}:
         return review('Previous contents or exposure are unknown.', 'Confirm the known history before using the item.', 'exposure')
 
     wet = any(field == 'wet_appearance' and value in {'wet','damp','visible moisture','yes'} for field,value in clear)
@@ -283,7 +390,8 @@ def inspection_verdict(record, facts, workflow, evidence, projects, result):
     observations = {}
     for field, value in clear:
         observations.setdefault(field, set()).add(value)
-    if any(len(comparable_observation_values(field, values)) > 1 for field, values in observations.items()):
+    if any(len(comparable_observation_values(field, values)) > 1 for field, values in observations.items()
+           if not (separated_batch and field == 'visible_contamination' and values <= {'suspicious stain','none visible'})):
         return review('The validated photos show conflicting observations.', 'Submit a clearer photo of the concern before using the item.', 'closeup')
     if not facts.get('condition'):
         return review('The photos and inspection report did not establish a usable condition.', 'Keep the affected pieces aside and submit a clearer view.', 'closeup')
@@ -292,11 +400,18 @@ def inspection_verdict(record, facts, workflow, evidence, projects, result):
     if not workflow['usable_quantity']:
         return result('no_suitable_project', 'No Suitable Project Available', 'No usable pieces were reported.', 'Keep questionable pieces aside and scan usable pieces separately.')
     if projects is not None and (not projects or all(p.get('status') == 'not_suitable' for p in projects)):
+        if visible_only:
+            return result('no_suitable_project', 'Keep it for a future project',
+                          'No current project fits the size and number of usable pieces in this scan.',
+                          'Keep the usable pieces. For a future project, check the size and number of pieces it needs.')
         return result('no_suitable_project', 'No Suitable Project Available', 'No project matches the material, usable size, quantity, and condition you reported.', 'Scan a different item or a set of compatible pieces.')
     needs_project_checks = not projects or not any(p.get('can_start') for p in projects)
     based_on_report = facts.get('inspection_condition_basis') == 'user_reported'
     reason = 'The reported usable pieces passed your inspection.' if based_on_report else 'The assessed condition supports looking for matching projects.'
+    basis = facts.get('inspection_condition_basis') or 'validated_visual'
+    if basis == 'photo_screen':
+        reason = 'No suspicious stain was found in the visible area of the close-up.'
     return result('suitable','Suitable for Upcycling',reason,
                   'Review the listed project requirements before starting.' if needs_project_checks else 'Choose a matching project.',
                   can_start=not needs_project_checks, required_input='project_requirements' if needs_project_checks else None,
-                  basis='user_reported' if based_on_report else 'validated_visual')
+                  basis=basis)

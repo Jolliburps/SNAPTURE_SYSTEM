@@ -10,7 +10,31 @@ from .material_classifier import PLASTIC_PROMPTS, classify_detected_material, cl
 
 TOKEN_SALT = 'snapture-main-photo-v1'
 EXCLUSION_MINIMUM = .35  # Provisional detector cutoff, not an accuracy estimate.
-SPECIAL_HANDLING = scene_detector.GLASS_QUERIES | scene_detector.METAL_QUERIES | {'battery', 'fluorescent light bulb', 'syringe', 'paint can'}
+HAZARDOUS_QUERIES = {'broken glass', 'battery', 'fluorescent light bulb', 'syringe',
+                     'used medical needle', 'used blood-stained bandage', 'paint can'}
+SEPARATE_QUERIES = scene_detector.GLASS_QUERIES | scene_detector.METAL_QUERIES | scene_detector.MIRROR_QUERIES
+GENERIC_DISPOSAL = 'If you’re discarding this item, keep it separate and ask your barangay which collection stream accepts it.'
+GLASS_DISPOSAL = ('Set intact glass bottles and jars aside for recycling if accepted locally. '
+                  'For broken glass, use a sturdy, closed container marked “Broken glass” and ask your barangay how to hand it over.')
+HAZARDOUS_DISPOSAL = 'Keep it separate and ask your barangay or city environment office for special collection instructions.'
+DISPOSAL_GUIDANCE = {
+    **dict.fromkeys(scene_detector.WRAPPER_QUERIES,
+                    'Separate any leftover food from the packaging. Put the empty wrapper with residual waste unless your barangay has a collection program that accepts it.'),
+    **dict.fromkeys(scene_detector.ELECTRONICS_QUERIES,
+                    'Keep this item separate from household waste. Ask your barangay or city environment office where to drop it off for e-waste collection.'),
+    **dict.fromkeys(scene_detector.FOOD_WASTE_QUERIES,
+                    'Remove any packaging and keep food scraps separate for biodegradable waste collection. Fruit and vegetable scraps can go into home compost. Keep meat, dairy, and greasy leftovers out of home compost.'),
+    **dict.fromkeys(scene_detector.METAL_QUERIES,
+                    'Ask your barangay if it accepts scrap metal for recycling. Secure sharp metal edges in sturdy packaging and tell the collector.'),
+    'metal can': ('Set clean, empty metal cans aside for recycling if accepted locally. '
+                  'Secure sharp metal edges in sturdy packaging and tell the collector.'),
+    **dict.fromkeys(scene_detector.GLASS_QUERIES | scene_detector.MIRROR_QUERIES, GLASS_DISPOSAL),
+    'broken glass': 'Keep broken glass in a sturdy, closed container marked “Broken glass.” Ask your barangay how to hand it over.',
+    'stuffed toy': ('If the toy is clean and in good condition, consider donating it to a group that accepts stuffed toys. '
+                    'If it’s worn out or damaged, ask your barangay if it goes with residual waste. If it has a battery or electronic module '
+                    'that you can easily remove, keep that part separate for e-waste collection.'),
+}
+PAPER_GUIDANCE = 'Unfold the paper and lay it flat. Show the whole sheet, including the edges.'
 PLASTIC_REVIEW = ('The bottle or container was located, but its plastic type could not be confirmed. Check the recycling code on its base. '
                   'PET/PETE #1 and HDPE #2 are supported.')
 RESIN_CODES = {'1':'pete_bottles','2':'hdpe_containers'}
@@ -25,31 +49,139 @@ def material_scores(evidence):
     return [{'label': label, 'score': score} for label, score in sorted(scores.items(), key=lambda item: -item[1])[:3]]
 
 
+def centered_region(image):
+    """Retry a tighter center crop, keeping only real, fully visible proposals."""
+    left, top = round(.12 * image.width), round(.12 * image.height)
+    right, bottom = image.width - left, image.height - top
+    proposals, truncated = scene_detector.detect(image.crop((left, top, right, bottom)), scope_preview=True)
+    candidate = select_region(proposals, truncated, allow_unidentified=True)
+    if not candidate or candidate['detection_status'] != 'accepted':
+        return None
+    x1, y1, x2, y2 = candidate['box']
+    if (min(x1, y1, 1-x2, 1-y2) < .015 or not .25 <= (x1+x2)/2 <= .75
+            or not .25 <= (y1+y2)/2 <= .75 or (x2-x1)*(y2-y1) < .12):
+        return None
+    return {**candidate, 'box':[(left+x1*(right-left))/image.width, (top+y1*(bottom-top))/image.height,
+                                (left+x2*(right-left))/image.width, (top+y2*(bottom-top))/image.height]}
+
+
+def in_focus(row):
+    x1, y1, x2, y2 = row['box']
+    return ((x2-x1)*(y2-y1) >= .08 and .18 <= (x1+x2)/2 <= .82 and .18 <= (y1+y2)/2 <= .82)
+
+
 def screen(image):
     rows, truncated = scene_detector.detect(image, scope_preview=True)
     try:
-        selected = select_region(rows, truncated)
+        selected = select_region(rows, truncated, allow_unidentified=True)
     except FrameReviewRequired as error:
-        return {'status': 'photo_review', 'reason': str(error)}, None
+        if error.code != 'main_object_not_found':
+            return {'status': 'photo_review', 'reason': str(error), '_regions': error.regions}, None
+        selected = None
+    # A single full-frame pass often misses small/centered targets. On an
+    # uncertain first pass, retry the same local detector on overlapping tiles
+    # and keep a tile result only when it is a clean, accepted target.
+    retry_detection = (not selected or selected['detection_status'] != 'accepted'
+                       or selected['name'] == 'unfamiliar discarded object'
+                       or selected['score'] < .45)
+    if retry_detection and max(image.size) >= 350:
+        try:
+            tiled_rows, tiled_truncated = scene_detector.detect(image, tiled=True, scope_preview=True)
+            tiled_selected = select_region(tiled_rows, tiled_truncated, allow_unidentified=True)
+            if (tiled_selected and tiled_selected['detection_status'] == 'accepted'
+                    and (not selected or tiled_selected['score'] > selected['score'] + .05)):
+                selected = tiled_selected
+        except FrameReviewRequired:
+            pass
+    weak_supported = bool(selected and supported_query(selected) and selected['detection_status'] == 'review')
+    unknown_target = bool(selected and selected['name'] == 'unfamiliar discarded object')
+    if not selected or unknown_target or weak_supported or not in_focus(selected) or (selected['name'] in scene_detector.MIRROR_QUERIES and selected['score'] < EXCLUSION_MINIMUM):
+        try:
+            centered = centered_region(image)
+        except FrameReviewRequired as error:
+            return {'status':'photo_review','reason':str(error)}, selected
+        confirms_weak_target = (weak_supported and centered and supported_query(centered)
+                                and centered.get('material') == selected.get('material')
+                                and scene_detector.iou(centered['box'], selected['box']) >= .5)
+        identifies_same_target = (unknown_target and centered and supported_query(centered)
+                                  and scene_detector.iou(centered['box'], selected['box']) >= .5)
+        if centered and (not selected or not in_focus(selected) or confirms_weak_target or identifies_same_target
+                         or (centered['name'] in scene_detector.MIRROR_QUERIES and centered['score'] > selected['score'])):
+            selected = centered
 
-    if not selected or selected['detection_status'] != 'accepted':
+    if not selected:
         return {'status': 'photo_review', 'reason': 'A clear target could not be located. Frame one item in even light with its edges visible.'}, None
 
     name = selected['name']
+    if not in_focus(selected) and name not in HAZARDOUS_QUERIES:
+        return {'status':'photo_review','uncertain':True,
+                'reason':'The detected area is small or near an edge. Move the item closer to the center of the camera guide.'}, selected
+    crop_material = guide_evidence = None
+    if name == 'unfamiliar discarded object':
+        # Flaps can extend beyond the detected box. Compare a slightly wider
+        # crop with the guide before adopting a cardboard label.
+        conflicts = any(
+            row['name'] in HAZARDOUS_QUERIES | SEPARATE_QUERIES | scene_detector.FOOD_WASTE_QUERIES
+            and row['score'] >= scene_detector.DISPLAY_THRESHOLD
+            and scene_detector.iou(row['box'], selected['box']) >= .4
+            for row in rows
+        )
+        if not conflicts and selected['detection_status'] == 'accepted':
+            guide_evidence = classify_material(image)
+            if accepted_material(guide_evidence) == 'cardboard' and guide_evidence['confidence'] >= .8:
+                crop_material = classify_material(image.crop(crop_bounds(image, selected, padding=.15)))
+                if accepted_material(crop_material) == 'cardboard' and crop_material['confidence'] >= .8:
+                    name = 'cardboard box or cardboard scrap'
+                    selected = {**selected, 'name':name, 'material':'cardboard'}
+        if name == 'unfamiliar discarded object':
+            return {'status':'photo_review','uncertain':True,
+                    'reason':'The photo shows an item, but its material could not be identified. Retake with its outside surface and edges clearly visible.'}, selected
+    if selected['detection_status'] != 'accepted':
+        if name in HAZARDOUS_QUERIES:
+            return {'status':'special_handling','handling_kind':'hazardous','uncertain':True,
+                    'reason':HAZARDOUS_DISPOSAL}, selected
+        if weak_supported and supported_query(selected) and not scene_detector.conflicting_query(selected):
+            crop_material = classify_detected_material(image.crop(crop_bounds(image, selected)), selected)
+            crop_label = accepted_material(crop_material)
+            if crop_label and (crop_label == selected.get('material') or
+                               (name in PLASTIC_PROMPTS and crop_label in RESIN_CODES.values())):
+                guide_evidence = classify_material(image)
+                if accepted_material(guide_evidence) == crop_label:
+                    selected = {**selected, 'detection_status':'accepted', 'detection_reason':''}
+        if selected['detection_status'] != 'accepted':
+            if name in PLASTIC_PROMPTS and crop_material:
+                scores = material_scores(crop_material)
+                if any(entry['label'] in RESIN_CODES.values() for entry in scores):
+                    return {'status':'photo_review','reason':PLASTIC_REVIEW,'crop_scores':scores}, selected
+            reason = (PAPER_GUIDANCE + ' Use a plain background and even light.'
+                      if selected.get('material') == 'paper' else
+                      'Show the outside and edges of the cardboard box in even light.' if selected.get('material') == 'cardboard' else
+                      'Place the item on a plain background in even light. Keep the whole item inside the guide.' if weak_supported else
+                      selected.get('detection_reason') or 'Center the item and show its edges in even light.')
+            return {'status':'photo_review','reason':reason}, selected
     if not supported_query(selected):
-        if selected['score'] < EXCLUSION_MINIMUM:
-            return {'status': 'photo_review', 'reason': 'The item could not be identified confidently. Retake with one item clearly in view.'}, None
-        if name in SPECIAL_HANDLING:
-            handling_kind = 'separate' if name in scene_detector.GLASS_QUERIES | scene_detector.METAL_QUERIES else 'hazardous'
-            return {'status': 'special_handling', 'handling_kind': handling_kind,
-                    'reason': f'The photo suggests {name}. Keep it separate and ask your barangay or CESD how to handle it.'}, selected
-        return {'status': 'out_of_scope', 'reason': f'The photo suggests {name}, which is outside the upcycling categories.'}, selected
+        if selected['score'] < EXCLUSION_MINIMUM and name not in HAZARDOUS_QUERIES:
+            return {'status': 'photo_review', 'uncertain':True,
+                    'reason': 'The detected item could not be identified confidently. Keep one item centered and clearly visible, then try again.'}, selected
+        if name in HAZARDOUS_QUERIES:
+            uncertain = selected['score'] < EXCLUSION_MINIMUM
+            return {'status': 'special_handling', 'handling_kind': 'hazardous', 'uncertain': uncertain,
+                    'reason': HAZARDOUS_DISPOSAL if uncertain else DISPOSAL_GUIDANCE.get(name, HAZARDOUS_DISPOSAL)}, selected
+        guidance = DISPOSAL_GUIDANCE.get(name, GENERIC_DISPOSAL)
+        if name in SEPARATE_QUERIES:
+            return {'status':'special_handling','handling_kind':'separate','reason':guidance}, selected
+        result = {'status':'out_of_scope','reason':guidance}
+        if name in scene_detector.FOOD_WASTE_QUERIES:
+            result['compost_candidate'] = True
+        return result, selected
 
-    material = classify_detected_material(image.crop(crop_bounds(image, selected)), selected)
+    material = crop_material or classify_detected_material(image.crop(crop_bounds(image, selected)), selected)
     scores = {'crop_scores': material_scores(material)}
     label = accepted_material(material)
     if label:
-        guide_material = classify_material(image)
+        if label == 'paper' and (problem := paper_photo_issue(image, selected['box'])):
+            return {'status':'photo_review','label':label,'reason':problem}, selected
+        guide_material = guide_evidence or classify_material(image)
         guide_label = accepted_material(guide_material)
         # A localized sheet and its crop can corroborate paper even when the
         # wider guide scores the background. Keep strong paper/cardboard conflicts.
@@ -59,16 +191,26 @@ def screen(image):
             scores['guide_scores'] = material_scores(guide_material)
             if name in PLASTIC_PROMPTS:
                 return {'status': 'photo_review', 'reason': PLASTIC_REVIEW, **scores}, selected
-            advice = ('Lay the sheet flat on a plain, contrasting surface and keep all four edges inside the camera guide.'
+            advice = (f'{PAPER_GUIDANCE} Use a plain, contrasting surface and keep all four edges inside the camera guide.'
                       if label == 'paper' else 'Place the item on a plain background and keep its edges inside the camera guide.')
             return {'status': 'photo_review', 'reason': f'The main photo and the outlined region did not confirm the same material. {advice}', **scores}, selected
-        row = {**selected, 'source': 'local_object_detector', 'material_prediction': material}
-        return {'status': 'supported', 'label': label, 'reason': 'The outlined region matches a supported material. Continue to enter the item details.', **scores}, row
+        row = {**selected, 'source': 'local_object_detector', 'material_prediction': material,
+               'material_match_scores': scores['crop_scores']}
+        return {'status': 'supported', 'label': label, 'reason': 'Photograph the required sides to check this item.', **scores}, row
     if material.get('status') == 'unavailable':
         return {'status': 'unavailable', 'reason': 'Material recognition is unavailable right now. Try the material check again later.'}, None
     if name in PLASTIC_PROMPTS:
         return {'status': 'photo_review', 'reason': PLASTIC_REVIEW, **scores}, selected
+    if selected.get('material') == 'cardboard':
+        return {'status':'photo_review','reason':'This may be cardboard. Retake from the outside so the flat panels and edges are visible.', **scores}, selected
     return {'status': 'photo_review', 'reason': 'The outlined item could not be confirmed as a supported material. Retake with the whole item clearly visible.', **scores}, selected
+
+
+def paper_photo_issue(image, box):
+    """Flag a sheet whose outline reaches the crop edge."""
+    if min(box[0], box[1], 1-box[2], 1-box[3]) < .015:
+        return f'The sheet may be cut off. {PAPER_GUIDANCE}'
+    return ''
 
 
 def sign_preview(user_id, image_digest, frame, row):

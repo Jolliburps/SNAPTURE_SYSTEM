@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 import numpy as np
 
 from core.auth import issue_token
@@ -218,6 +218,105 @@ class SceneApiTests(TestCase):
         self.assertEqual(record.decision,'cardboard')
         self.assertEqual(record.additional_views.get().observations['purpose'],'closeup')
         self.assertFalse(record.image_quality['workflow'].get('inspection_confirmed'))
+
+    def test_visible_inspection_ignores_old_exposure_and_saves_recommendations(self):
+        image = BytesIO()
+        Image.new('RGB', (200, 200), 'brown').save(image, format='JPEG')
+        details = {'mode':'single','quantity':1,'approximate_size':'A4','inspection_report':'none_seen',
+                   'condition_policy':'visible-inspection-v2','previous_contents':'Chemical or cleaning product'}
+        material = {'label':'cardboard','raw_class':'cardboard','status':'classified','confidence':.9,'threshold':.7}
+        with (patch('predictions.scene_views.model_status',return_value={'loaded':True}),
+              patch('predictions.scene_views.classify_material',return_value=material)):
+            response = self.client.post('/api/scenes/', {
+                'request_id':'visible_inspection_save','single_item':'1',
+                'image':SimpleUploadedFile('item.jpg',image.getvalue(),content_type='image/jpeg'),
+                'frame':json.dumps({'aspect':1,'x':0,'y':0,'width':1,'height':1}),
+                'scan_details':json.dumps(details),
+            }, **self.auth)
+        self.assertEqual(response.status_code, 201, response.content)
+        record = PredictionRecord.objects.get()
+        self.assertNotIn('previous_contents', record.image_quality['scan_details'])
+        url = f'/api/upcycling/predictions/{record.pk}/projects/'
+        for _ in range(2):
+            saved = self.client.post(url, json.dumps({'save_for_later':True}), content_type='application/json', **self.auth)
+            self.assertEqual(saved.status_code, 200, saved.content)
+        projects = self.client.get('/api/projects/', **self.auth).json()['projects']
+        self.assertEqual(len(projects), 1)
+        self.assertTrue(projects[0]['choose_idea'])
+        self.assertEqual(projects[0]['progress_percent'], 0)
+        self.assertEqual(projects[0]['source_prediction_id'], record.pk)
+        self.assertTrue(projects[0]['reference']['saved_recommendations']['items'])
+        record.image_quality['visual_assessment'] = {'status':'available','validated':True,
+            'observations':[{'field':'damage','value':'major damage','certainty':'clear'}]}
+        from upcycling.workflow import verdict
+        from upcycling.assessment import visual_summary
+        review = verdict(record)
+        self.assertEqual(review['code'], 'condition_review')
+        self.assertFalse(review['can_start'])
+        self.assertTrue(any('front photo' in warning for warning in visual_summary(record)['conflicts']))
+        record.image_quality['scan_details']['inspection_report'] = 'concern_photo'
+        record.image_quality['visual_assessment'] = {'status':'unavailable','validated':False}
+        self.assertNotIn('required_input', verdict(record))
+        record.image_quality['visual_assessment'] = {'status':'available','validated':True,
+            'observations':[{'field':'visible_contamination','value':'ordinary dirt','certainty':'clear'}]}
+        self.assertEqual(verdict(record)['code'], 'requires_preparation')
+        record.image_quality['visual_assessment']['observations'][0]['value'] = 'suspected mold'
+        self.assertEqual(verdict(record)['code'], 'for_disposal')
+
+    def test_paper_closeup_screen_returns_ready_stain_or_unclear_result(self):
+        material = {'label':'paper','raw_class':'paper','status':'classified','confidence':.95,'threshold':.7}
+        frame = json.dumps({'aspect':1,'x':0,'y':0,'width':1,'height':1})
+
+        def upload(image):
+            encoded = BytesIO()
+            image.save(encoded, format='JPEG')
+            return SimpleUploadedFile('paper.jpg', encoded.getvalue(), content_type='image/jpeg')
+
+        paper = Image.new('RGB', (400, 400), (182, 180, 209))
+        draw = ImageDraw.Draw(paper)
+        for y in range(55, 360, 30):
+            draw.line((40, y, 340, y), fill=(37, 35, 57), width=2)
+        stained = paper.copy()
+        ImageDraw.Draw(stained).ellipse((179, 159, 200, 173), fill=(126, 101, 78))
+        for name, photo, kind, code in [
+            ('clear', paper, 'supported', 'suitable'),
+            ('stain', stained, 'disposal', 'for_disposal'),
+            ('dark', Image.new('RGB', (400, 400), 'black'), 'supported', 'condition_review'),
+        ]:
+            with (self.subTest(name=name),
+                  patch('predictions.scene_views.model_status', return_value={'loaded':True}),
+                  patch('predictions.scene_views.classify_material', return_value=material),
+                  patch('upcycling.human_assisted.condition_record', return_value={'status':'unavailable','validated':False,'observations':[]})):
+                response = self.client.post('/api/scenes/', {
+                    'request_id':'paper_closeup_' + name, 'single_item':'1', 'image':upload(paper.resize((500, 500))),
+                    'frame':frame, 'concern_photo':upload(photo), 'concern_frame':frame,
+                    'scan_details':json.dumps({'mode':'single','quantity':1,'approximate_size':'Legal',
+                                               'inspection_report':'concern_photo','condition_policy':'visible-inspection-v2'}),
+                }, **self.auth)
+                self.assertEqual(response.status_code, 201, response.content)
+                record = PredictionRecord.objects.latest('pk')
+                snapshot = record.image_quality['result_snapshot']
+                self.assertEqual(snapshot['classification']['kind'], kind)
+                self.assertEqual(snapshot['suggestions'].get('verdict', snapshot['classification'])['code'], code)
+                if name == 'clear':
+                    self.assertTrue(snapshot['suggestions']['items'])
+                if name == 'stain':
+                    self.assertFalse(snapshot['suggestions']['items'])
+
+    def test_view_check_warns_when_material_is_clearly_different(self):
+        image = BytesIO()
+        Image.new('RGB', (200, 200), 'brown').save(image, format='JPEG')
+        other_material = {'label':'paper','raw_class':'paper','status':'classified','confidence':.95,'threshold':.7}
+        with (patch('predictions.scene_views.model_status',return_value={'loaded':True}),
+              patch('predictions.scene_detector.preview_available',return_value=True),
+              patch('predictions.scene_views.classify_material',return_value=other_material)):
+            response = self.client.post('/api/scenes/material-preview/', {
+                'image':SimpleUploadedFile('item.jpg',image.getvalue(),content_type='image/jpeg'),
+                'frame':json.dumps({'aspect':1,'x':0,'y':0,'width':1,'height':1}),
+                'expected_material':'cardboard','expected_view':'back',
+            }, **self.auth)
+        self.assertEqual(response.json()['status'], 'photo_review')
+        self.assertIn('different material', response.json()['reason'])
 
     def test_batch_saves_all_closeups_and_preserves_later_hazard_evidence(self):
         def photo(color):

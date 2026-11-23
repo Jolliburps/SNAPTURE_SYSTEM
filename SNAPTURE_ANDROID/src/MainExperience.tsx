@@ -60,7 +60,7 @@ import BarangayPickerModal from './BarangayPickerModal';
 import useBarangayEditor from './useBarangayEditor';
 import { savedIdeas, type Idea } from './projectData';
 
-export type MainRoute = 'home' | 'learn' | 'camera' | 'assessment' | 'waste' | 'profile' | 'calendar' | 'ideas' | 'projects' | 'projects-completed' | 'saved' | 'settings' | 'history';
+export type MainRoute = 'home' | 'learn' | 'camera' | 'assessment' | 'waste' | 'profile' | 'calendar' | 'ideas' | 'projects' | 'projects-completed' | 'projects-in-progress' | 'saved' | 'settings' | 'history';
 type TabRoute = 'home' | 'learn' | 'camera' | 'waste' | 'profile';
 type Navigate = (route: MainRoute) => void;
 
@@ -155,13 +155,14 @@ function IdeaCard({ idea, onPress, compact = false }: { idea: Idea; onPress: () 
   </Pressable>;
 }
 
-export function MainExperience({ screen, navigate: navigateRoute, user, onUserChange, onCategory, onLogout }: {
+export function MainExperience({ screen, navigate: navigateRoute, user, onUserChange, onCategory, onLogout, onChooseIdea }: {
   screen: MainRoute;
   navigate: Navigate;
   user: ApiUser | null;
   onUserChange: (next: ApiUser) => void;
   onCategory: (label: string) => void;
   onLogout: () => void;
+  onChooseIdea?: (predictionId:number)=>void;
 }) {
   const { revision: contentRevision } = useContentRefresh();
   const [guides, setGuides] = useState<MaterialGuide[]>([]);
@@ -181,12 +182,12 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
   const {openProfileSettings,closeProfileSettings,backLabel}=useProfileSettingsNavigation(screen,navigateRoute);
   const navigate: Navigate = (route) => {
     if(route==='settings'){openProfileSettings();return;}
-    if (route === 'projects' || route === 'projects-completed' || route === 'saved') {
+    if (route === 'projects' || route === 'projects-completed' || route === 'projects-in-progress' || route === 'saved') {
       setProjectOrigin(screen === 'home' ? 'home' : 'profile');
     }
     navigateRoute(route);
   };
-  const backgroundScreen = screen === 'projects' || screen === 'projects-completed' || screen === 'saved' ? projectOrigin : screen;
+  const backgroundScreen = screen === 'projects' || screen === 'projects-completed' || screen === 'projects-in-progress' || screen === 'saved' ? projectOrigin : screen;
 
   const loadGuides = useCallback(() => {
     setGuidesLoading(true);
@@ -241,7 +242,7 @@ export function MainExperience({ screen, navigate: navigateRoute, user, onUserCh
     {screen === 'ideas' ? <IdeasPage ideas={ideas} loading={guidesLoading} error={guidesError} retry={loadGuides} navigate={navigate} onOpen={setSelectedIdea} /> : null}
     {screen === 'settings' ? <SettingsPage user={user} onUserChange={onUserChange} onBack={closeProfileSettings} backLabel={backLabel} onLogout={onLogout} /> : null}
     <BottomNavigation active={tab} navigate={navigate} />
-    {screen === 'projects' || screen === 'projects-completed' || screen === 'saved' ? <ProjectPanels section={screen==='saved'?'saved':'projects'} initialFilter={screen==='projects-completed'?'completed':'all'} projects={projects} projectsLoading={projectsLoading} projectsError={projectsError} saved={saved} savedLoading={savedLoading} savedError={savedError} onClose={() => navigate(projectOrigin)} onStart={startSavedProject} onStep={updateStep} onRestart={restartSavedProject} onProjectChange={(updated,replacedId)=>setProjects(current=>[updated,...current.filter(project=>project.id!==replacedId && project.id!==updated.id)])} onShowProjects={() => navigate('projects-completed')} /> : null}
+    {screen === 'projects' || screen === 'projects-completed' || screen === 'projects-in-progress' || screen === 'saved' ? <ProjectPanels section={screen==='saved'?'saved':'projects'} initialFilter={screen==='projects-completed'?'completed':screen==='projects-in-progress'?'active':'all'} projects={projects} projectsLoading={projectsLoading} projectsError={projectsError} saved={saved} savedLoading={savedLoading} savedError={savedError} onClose={() => navigate(projectOrigin)} onStart={startSavedProject} onStep={updateStep} onRestart={restartSavedProject} onProjectChange={(updated,replacedId)=>setProjects(current=>[updated,...current.filter(project=>project.id!==replacedId && project.id!==updated.id)])} onShowProjects={() => navigate('projects-completed')} onChooseIdea={onChooseIdea} /> : null}
     <Modal visible={selectedIdea !== null} animationType="slide" transparent onRequestClose={() => setSelectedIdea(null)}>
       <View style={styles.modalShade}><View style={styles.ideaModal}><BackHeader title="Project idea" onBack={() => setSelectedIdea(null)} />{selectedIdea ? <ScrollView showsVerticalScrollIndicator={false}><IdeaDetails idea={selectedIdea}/></ScrollView> : null}</View></View>
     </Modal>

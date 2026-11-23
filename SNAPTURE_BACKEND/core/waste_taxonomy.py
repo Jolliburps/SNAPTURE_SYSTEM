@@ -12,6 +12,7 @@ MOISTURE = ['Dry', 'Wet', 'Not sure']
 FINE_CLASSES = {
     'plastic bottle': ('B1', None), 'plastic jug or container': ('B1', None),
     'cardboard box or cardboard scrap': ('B1', 'cardboard'), 'paper scrap': ('B1', 'paper'),
+    'open cardboard box': ('B1', 'cardboard'), 'corrugated cardboard': ('B1', 'cardboard'),
     'cloth or fabric scrap': ('B1', 'fabric_scraps'), 'wood scrap': ('UNIDENTIFIED', 'dry_untreated_wood_scraps'),
     'glass bottle or glass jar': ('C', None), 'glass': ('C', None), 'metal can': ('B1', None),
     'food scraps or fruit peel': ('A', None), 'dry leaf': ('A', None),

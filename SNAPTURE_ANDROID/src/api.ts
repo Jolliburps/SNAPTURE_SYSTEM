@@ -12,7 +12,7 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch {
-    throw new Error(controller.signal.aborted?'The server took too long to respond. Please try again.':'Cannot connect to the SNAPTURE server. Keep the USB cable connected and restore the phone connection on the PC. Make sure the backend is running.');
+    throw new Error(controller.signal.aborted?'The server took too long to respond. Please try again.':'Cannot connect to the SNAPTURE server. Keep your phone and PC on the same network, enable Wireless debugging on your phone, and reconnect it from the PC. Make sure the backend is running, then try again.');
   } finally {
     clearTimeout(timeout);
   }
@@ -59,6 +59,7 @@ export type TutorialPhotos = {
   source_url: string;
   credit: string;
   photo_rights: string;
+  approved_for_app?:boolean;
   finished: TutorialPhoto;
   steps: TutorialPhoto[];
 };
@@ -80,6 +81,11 @@ export type IdeaReference = Recommendation & {status:'source_checked'|'awaiting_
 
 export type UserProject = {
   photo_workflow?:boolean;
+  choose_idea?:boolean;
+  thumbnail_url?:string|null;
+  verification_pending?:boolean;
+  accepted_checkpoints?:number;
+  total_checkpoints?:number;
   completion_photo_url?:string|null;
   completion_id?:number|null;
   completion_verification?:string|null;
@@ -92,7 +98,7 @@ export type UserProject = {
   materials: string[];
   steps: string[];
   safety_note: string;
-  reference?: {source?:string;review_level?:string;reviewed_at?:string;key?:string;version?:number;digest?:string;photos?:TutorialPhotos;suitability_requirements?:{checkpoint_criteria?:string[]}};
+  reference?: {source?:string;review_level?:string;reviewed_at?:string;key?:string;version?:number;digest?:string;photos?:TutorialPhotos;suitability_requirements?:{checkpoint_criteria?:string[];final_criteria?:string[]}};
   completed_steps: number[];
   completed_count: number;
   total_steps: number;
@@ -211,8 +217,8 @@ export async function contributeIdentification(id: number, withdraw = false) {
   }));
 }
 
-export type ReportedConcern='minor_damage'|'dirt'|'wet'|'contamination'|'unknown';
-export type ScanDetails={assessment_mode?:'ai'|'human_assisted';human_assisted_acknowledged?:boolean;mode:'single'|'batch';quantity:number;approximate_size:string;category_hint?:string;inspection_report?:'none_seen'|'concern_photo';previous_contents?:string;moisture_cause?:string;usable_quantity?:number;condition_policy?:'inspection-first-v1';reported_concern?:ReportedConcern;capture_mode?:'all-sides-v1'|'material-guided-v1'};
+export type ReportedConcern='minor_damage'|'dirt'|'wet'|'stain'|'contamination'|'unknown';
+export type ScanDetails={assessment_mode?:'ai'|'human_assisted';human_assisted_acknowledged?:boolean;mode:'single'|'batch';quantity:number;approximate_size:string;category_hint?:string;inspection_report?:'none_seen'|'concern_photo';previous_contents?:string;moisture_cause?:string;usable_quantity?:number;condition_policy?:'inspection-first-v1'|'visible-inspection-v2';reported_concern?:ReportedConcern;capture_mode?:'all-sides-v1'|'material-guided-v1'};
 
 export type PreviewMaterialScore={label:string;score:number};
 export type OutsideItemView='back'|'left'|'right'|'side'|'top'|'bottom';
@@ -220,16 +226,30 @@ export type MaterialPreview=(
   {status:'supported';label:string;token?:string;resinCode?:'1'|'2'} |
   {status:'out_of_scope';disposal_token?:string} |
   {status:'special_handling';handling_kind?:'separate'|'hazardous'} |
-  {status:'photo_review'|'unavailable'}
-) & {reason:string;box?:[number,number,number,number];image_width?:number;image_height?:number;crop_scores?:PreviewMaterialScore[];guide_scores?:PreviewMaterialScore[];resin_review_token?:string;capture_plan?:{views:OutsideItemView[];inside:boolean}};
+  {status:'photo_review';label?:string} |
+  {status:'unavailable'}
+) & {reason:string;object_name?:string;uncertain?:boolean;compost_candidate?:boolean;regions?:Array<{object_name:string;box:[number,number,number,number]}>;box?:[number,number,number,number];image_width?:number;image_height?:number;crop_scores?:PreviewMaterialScore[];guide_scores?:PreviewMaterialScore[];resin_review_token?:string;capture_plan?:{views:OutsideItemView[];inside:boolean}};
 
 export async function previewScanMaterial(uri:string,frame:CaptureFrame) {
+  return requestMaterialPreview<MaterialPreview>(uri,frame);
+}
+
+export async function checkScanView(uri:string,frame:CaptureFrame,material:string,view:string) {
+  return requestMaterialPreview<{status:string;reason?:string;box?:number[]}>(uri,frame,{material,view});
+}
+
+async function requestMaterialPreview<T>(uri:string,frame:CaptureFrame,expected?:{material:string;view:string}) {
   const token=await getStoredToken();
   if(!token)throw new Error('Please log in before checking the material.');
   const data=new FormData();
   data.append('image',{uri:/^(file|content):/.test(uri)?uri:`file://${uri}`,name:'capture.jpg',type:'image/jpeg'} as unknown as Blob);
   data.append('frame',JSON.stringify(frame));
-  return parseResponse<MaterialPreview>(await fetchWithTimeout(`${API_BASE_URL}/scenes/material-preview/`,{
+  if(expected){
+    data.append('expected_material',expected.material);
+    data.append('expected_view',expected.view);
+    data.append('focus_view','1');
+  }
+  return parseResponse<T>(await fetchWithTimeout(`${API_BASE_URL}/scenes/material-preview/`,{
     method:'POST',headers:{Authorization:`Bearer ${token}`},body:data,
   },90000));
 }
@@ -533,10 +553,11 @@ export async function getAdminOverview() {
 
 export type EvaluationRate = { numerator: number; denominator: number; value: number | null; ci95: [number, number] | null };
 export type EvaluationRunSummary = { id: number; name: string; split: string; dataset_version: string; frozen: boolean };
+export type EvaluationConfusion = { actual_labels: string[]; predicted_labels: string[]; counts: number[][] };
 export type EvaluationReport = {
   run: EvaluationRunSummary;
   counts: { total: number; adjudicated: number; unreviewed: number; manual_excluded_from_camera: number };
-  identification: { macro_f1: number | null; all_scope_classes_tested: boolean; per_material: { label: string; support: number; precision: number | null; recall: number | null; f1: number | null }[]; accepted_correctness: EvaluationRate; acceptance_coverage: EvaluationRate; review_rate: EvaluationRate; unsupported_false_acceptance: EvaluationRate };
+  identification: { macro_f1: number | null; all_scope_classes_tested: boolean; per_material: { label: string; support: number; precision: number | null; recall: number | null; f1: number | null }[]; confusion: EvaluationConfusion; gated_confusion: EvaluationConfusion; accepted_correctness: EvaluationRate; acceptance_coverage: EvaluationRate; review_rate: EvaluationRate; unsupported_false_acceptance: EvaluationRate };
   segregation: { correct_route: EvaluationRate; unsafe_guidance: EvaluationRate; appropriate_review: EvaluationRate; unnecessary_review: EvaluationRate };
   recommendations: { shown: number; judged: number; unjudged: number; acceptable: EvaluationRate; unsafe: EvaluationRate; eligible_cases_with_acceptable_idea: EvaluationRate; appropriate_withholding: EvaluationRate };
   warnings: string[];

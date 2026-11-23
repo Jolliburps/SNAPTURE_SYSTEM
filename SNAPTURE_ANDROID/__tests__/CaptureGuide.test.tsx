@@ -42,9 +42,9 @@ test('single-item results cannot add more regions or select multiple items',asyn
   await Renderer.act(async()=>{tree=Renderer.create(<SceneResults initial={scene} onBack={jest.fn()} onRetry={jest.fn()}/>);});
   const button=(label:string)=>tree.root.findAllByProps({accessibilityLabel:label}).find(node=>node.props.onPress);
   expect(button('Mark a missed item')).toBeUndefined();
-  await Renderer.act(()=>button('Select item 1: Paper')!.props.onPress());
-  await Renderer.act(()=>button('Select item 2: Paper')!.props.onPress());
-  expect(button('Select item 1: Paper')!.props.accessibilityState.checked).toBe(false);
-  expect(button('Select item 2: Paper')!.props.accessibilityState.checked).toBe(true);
+  await Renderer.act(()=>button('Select item 1: Paper sheets')!.props.onPress());
+  await Renderer.act(()=>button('Select item 2: Paper sheets')!.props.onPress());
+  expect(button('Select item 1: Paper sheets')!.props.accessibilityState.checked).toBe(false);
+  expect(button('Select item 2: Paper sheets')!.props.accessibilityState.checked).toBe(true);
   await Renderer.act(()=>tree.unmount());
 });

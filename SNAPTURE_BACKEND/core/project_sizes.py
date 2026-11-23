@@ -35,6 +35,14 @@ CATALOG_FIT = {
 }
 
 NUMBER = r'\d+(?:\.\d+)?'
+BOTTLE_UNITS = {
+    'ml': ('capacity', 1),
+    'l': ('capacity', 1000),
+    'us fl oz': ('capacity', 29.5735295625),
+    'g': ('weight', 1),
+    'kg': ('weight', 1000),
+}
+LENGTH_UNITS = {'mm': 1, 'cm': 10, 'in': 25.4}
 PAPER = {'a3': (420, 297), 'a4': (297, 210), 'a5': (210, 148),
          'letter': (279.4, 215.9), 'legal': (355.6, 215.9)}
 
@@ -44,17 +52,20 @@ def estimated_dimensions(material, size):
         return {}
     value = size.strip().casefold()
     if material in {'pete_bottles', 'hdpe_containers'}:
-        match = re.fullmatch(rf'(?:about\s+)?({NUMBER})\s*(ml|l)', value)
-        return {'capacity': float(match[1]) * (1000 if match[2] == 'l' else 1)} if match else {}
+        match = re.fullmatch(rf'(?:about\s+)?({NUMBER})\s*(ml|l|us fl oz|g|kg)', value)
+        if not match:
+            return {}
+        dimension, factor = BOTTLE_UNITS[match[2]]
+        return {dimension: float(match[1]) * factor}
     if material in {'paper', 'cardboard'} and value in PAPER:
         return dict(zip(('length', 'width'), PAPER[value]))
     if material == 'coconut_shells':
-        match = re.fullmatch(rf'(?:about\s+)?({NUMBER})\s*(mm|cm)', value)
-        return {'diameter': float(match[1]) * (10 if match[2] == 'cm' else 1)} if match else {}
-    match = re.fullmatch(rf'(?:about\s+)?({NUMBER})\s*[x×]\s*({NUMBER})(?:\s*[x×]\s*({NUMBER}))?\s*(mm|cm)', value)
+        match = re.fullmatch(rf'(?:about\s+)?({NUMBER})\s*(mm|cm|in)', value)
+        return {'diameter': float(match[1]) * LENGTH_UNITS[match[2]]} if match else {}
+    match = re.fullmatch(rf'(?:about\s+)?({NUMBER})\s*[x×]\s*({NUMBER})(?:\s*[x×]\s*({NUMBER}))?\s*(mm|cm|in)', value)
     if not match:
         return {}
-    factor = 10 if match[4] == 'cm' else 1
+    factor = LENGTH_UNITS[match[4]]
     length, width = sorted((float(match[1]) * factor, float(match[2]) * factor), reverse=True)
     result = {'length': length, 'width': width}
     if match[3]:

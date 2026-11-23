@@ -18,7 +18,7 @@ from predictions.models import PredictionRecord, UserProject
 from predictions.image_quality import oriented_image
 from predictions.photo_privacy import jpeg_bytes
 from .models import AdditionalView, InventoryLot, StepPhoto, FinalProductAssessment, CompletedProject, MaterialUsage, Organization, Membership, Program, Submission
-from .assessment import observe,validate_facts,facts_for,visual_summary,verified_photo_steps
+from .assessment import current_evidence,observe,validate_facts,facts_for,visual_summary,verified_photo_steps
 from .matching import suggestions,safety_block
 from .human_assisted import project_enabled as human_project, condition_record, confirmation, NOTICE as HUMAN_NOTICE
 
@@ -91,8 +91,8 @@ def project_row(project):
     completion=CompletedProject.objects.filter(project=project).first()
     return {**_serialize(project),'photo_workflow':bool(project.reference.get('photo_workflow')),
             'verification_capabilities':{'human_assisted':True,'step_available':False,'final_available':False,'reason':HUMAN_NOTICE} if human_project(project) else verification_capabilities(project) if strict(project) else None, 'step_criteria':step_criteria(project),
-            'final_assessments':[final_row(row) for row in project.final_assessments.all()],
-            'step_photos':[{'id':p.pk,'step_index':p.step_index,'image_url':f'/api/upcycling/media/step/{p.pk}/','status':p.status,'assessment':p.assessment} for p in photos],
+            'final_assessments':[final_row(row) for row in current_evidence(project.final_assessments)],
+            'step_photos':[{'id':p.pk,'step_index':p.step_index,'image_url':f'/api/upcycling/media/step/{p.pk}/','status':p.status,'assessment':p.assessment} for p in photos if not p.assessment.get('superseded')],
             'completion_record':completion_row(completion) if completion else None}
 
 @endpoint(['GET'])
@@ -217,19 +217,39 @@ def assessment(request,prediction_id):
     return {'assessment':summary,'prediction':_serialize(record)}
 
 @endpoint(['GET','POST'])
+@transaction.atomic
 def project_suggestions(request,prediction_id):
     record=owned(PredictionRecord,request.actor,prediction_id)
+    if request.method=='POST':
+        record=PredictionRecord.objects.select_for_update().get(pk=record.pk)
     goal=request.GET.get('goal','')[:160]
     use_inventory=request.GET.get('inventory')=='true'
     result=suggestions(record,goal,use_inventory)
     if request.method=='GET':return result
     payload=body(request)
+    if payload.get('save_for_later') is True:
+        if not result['items']:
+            raise Problem('No project recommendations are available to save.',409)
+        project,_=UserProject.objects.get_or_create(user=request.actor,source_prediction=record,recommendation_id='',
+            defaults={'title':MATERIALS[record.decision]['title'],'material':record.title,
+                      'reference':{'saved_recommendations':result}})
+        return {'project':project_row(project)}
     selected=next((r for r in result['items'] if r['id']==payload.get('recommendation_id')),None)
     if not selected or not selected['can_start']:raise Problem('Confirm the project-specific requirements before starting.',409)
     from predictions.project_views import _project_values
     values=_project_values(record,selected)
     values['reference']={**values['reference'],'photo_workflow':True,'suitability_requirements':selected['requirements'],'material_label':record.decision}
-    project,_=UserProject.objects.get_or_create(user=request.actor,source_prediction=record,recommendation_id=selected['id'],defaults=values)
+    records=UserProject.objects.filter(user=request.actor,source_prediction=record)
+    project=records.filter(recommendation_id=selected['id']).first()
+    draft=records.filter(recommendation_id='').first()
+    if project is None and draft:
+        draft.recommendation_id=selected['id']
+        for key,value in values.items():
+            setattr(draft,key,value)
+        draft.save()
+        project=draft
+    elif project is None:
+        project=records.create(user=request.actor,source_prediction=record,recommendation_id=selected['id'],**values)
     return {'project':project_row(project)}
 
 @endpoint(['GET','POST'])
@@ -304,7 +324,15 @@ def saved_result(request,prediction_id):
     record=owned(PredictionRecord,request.actor,prediction_id)
     snapshot=record.image_quality.get('result_snapshot')
     if not snapshot:return {'snapshot':None,'legacy':True}
-    return {'snapshot':snapshot,'legacy':False}
+    result={'snapshot':snapshot,'legacy':False}
+    details=record.image_quality.get('scan_details') or {}
+    if details.get('mode')=='batch' and details.get('inspection_report')=='concern_photo' and not snapshot.get('classification',{}).get('batch_warning'):
+        from .scan_sessions import classification
+        current=classification(record)
+        if current.get('batch_warning'):
+            result['current_batch']={**snapshot,'classification':current,
+                                           'visual':visual_summary(record),'suggestions':suggestions(record)}
+    return result
 
 @endpoint(['POST'])
 @transaction.atomic
@@ -314,12 +342,19 @@ def step_photo(request,project_id,step_index):
     if not project.reference.get('photo_workflow'):raise Problem('This older project uses its original checklist.')
     if CompletedProject.objects.filter(project=project).exists():raise Problem('Completed project evidence is locked.',409)
     if step_index<0 or step_index>=len(project.steps) or any(i not in verified_photo_steps(project) for i in range(step_index)):raise Problem('Submit the earlier step photos first.')
+    replacing = request.POST.get('replace_accepted') == 'true'
     if request.content_type=='application/json':
         step_payload=body(request)
         photo_id=integer(step_payload.get('confirm_photo_id') if human_project(project) else step_payload.get('recheck_photo_id'))
         saved=project.step_photos.filter(pk=photo_id,step_index=step_index).first()
         if not saved:raise Problem('Step photo not found.',404)
+        if saved.assessment.get('superseded'):raise Problem('Take a new photo after replacing an earlier step.',409)
         if saved.status not in {'submitted','retake'} or saved.assessment.get('status')=='available':raise Problem('Take a new photo showing the requested correction.')
+        if human_project(project):
+            latest=current_evidence(project.step_photos.filter(step_index=step_index)).first()
+            if saved.pk!=latest.pk or (saved.assessment.get('verdict')!='awaiting_user_confirmation'
+                                      and saved.assessment.get('status')!='unavailable'):
+                raise Problem('Confirm the latest saved step photo or take a new one.',409)
         with saved.image.open('rb') as source:image=oriented_image(source.read())
         digest=saved.digest
     else:
@@ -329,10 +364,17 @@ def step_photo(request,project_id,step_index):
         raise Problem('This image was already submitted to another project. Show the current project and step.',409)
     existing=project.step_photos.filter(digest=digest).first()
     if existing:
+        if existing.assessment.get('superseded'):raise Problem('Take a new photo after replacing an earlier step.',409)
         if existing.step_index!=step_index:raise Problem('Take a new photo showing this step. The same image was already used.')
         if existing.status not in {'submitted','retake'} or existing.assessment.get('status')=='available':
             return {'project':project_row(project)}
-    if step_index in verified_photo_steps(project):raise Problem('This completed step photo is locked to preserve the project history.',409)
+    if step_index in verified_photo_steps(project) and not replacing:
+        raise Problem('Confirm that you want to replace this step and recheck later progress.',409)
+    if replacing and step_index in verified_photo_steps(project):
+        for row in [*current_evidence(project.step_photos.filter(step_index__gte=step_index)),
+                    *current_evidence(project.final_assessments)]:
+            row.assessment={**row.assessment,'superseded':True}
+            row.save(update_fields=['assessment'])
     criteria=project.reference.get('suitability_requirements',{}).get('checkpoint_criteria',[])
     if human_project(project):
         confirmed=request.POST.get('step_confirmed')=='true' if request.content_type!='application/json' else step_payload.get('confirm_photo_id') is not None
@@ -341,7 +383,7 @@ def step_photo(request,project_id,step_index):
         snapshots=step_criteria(project)
         assessment=check(image,project,'project_step',snapshots[step_index:step_index+1],
                          step_index=step_index, instruction=project.steps[step_index],
-                         previous_photos=list(project.step_photos.filter(step_index__lt=step_index,status='ai_matches').values('id','step_index','image')))
+                         previous_photos=list(current_evidence(project.step_photos.filter(step_index__lt=step_index,status='ai_matches')).values('id','step_index','image')))
     else:
         assessment=observe(image,purpose='project_step',instruction=project.steps[step_index],project_title=project.title,
                            checkpoint_criterion=criteria[step_index] if step_index<len(criteria) else None,
@@ -361,7 +403,7 @@ def step_photo(request,project_id,step_index):
         save_image(row.image,image)
         try:row.save()
         except Exception:row.image.delete(save=False);raise
-    if status=='ai_matches' or (human_project(project) and assessment.get('verdict')=='user_confirmed'):
+    if replacing or status=='ai_matches' or (human_project(project) and assessment.get('verdict')=='user_confirmed'):
         project.completed_steps=verified_photo_steps(project)
         project.reference={**project.reference,'_progress_started_at':project.reference.get('_progress_started_at') or timezone.now().isoformat()}
         project.save(update_fields=['completed_steps','reference','updated_at'])
@@ -377,7 +419,7 @@ def final_product(request,project_id):
     if CompletedProject.objects.filter(project=project).exists():raise Problem('Completed project evidence is locked.',409)
     if not project.steps or len(verified_photo_steps(project))!=len(project.steps):raise Problem('Complete the required evidence and confirmation for every project step before submitting the finished product.',409)
     if request.content_type=='application/json':
-        saved=project.final_assessments.filter(pk=integer(body(request).get('recheck_assessment_id'))).first()
+        saved=current_evidence(project.final_assessments).filter(pk=integer(body(request).get('recheck_assessment_id'))).first()
         if not saved:raise Problem('Final-product evidence not found.',404)
         if saved.assessment.get('verdict')!='unable_to_assess' or saved.assessment.get('status')=='available':raise Problem('Submit a new view showing the requested improvement.',409)
         with saved.image.open('rb') as source:image=oriented_image(source.read())
@@ -387,10 +429,11 @@ def final_product(request,project_id):
     if StepPhoto.objects.filter(project__user=request.actor,digest=digest).exists():raise Problem('Take a separate whole-product photo; this image was used as step evidence.',409)
     if FinalProductAssessment.objects.filter(project__user=request.actor,digest=digest).exclude(project=project).exists():raise Problem('Show this finished project; the image was used in another project.',409)
     existing=project.final_assessments.filter(digest=digest).first()
+    if existing and existing.assessment.get('superseded'):raise Problem('Take a new finished-product photo showing the updated work.',409)
     if existing and existing.assessment.get('status')=='available':return {'project':project_row(project)}
     assessment=confirmation('project_final',request.POST.get('final_confirmed')=='true') if human_project(project) else assess_final(image,project,
-        previous_photos=list(project.step_photos.filter(status='ai_matches').values('id','step_index','image')),
-        additional_final_views=list(project.final_assessments.values('id','image')))
+        previous_photos=list(current_evidence(project.step_photos.filter(status='ai_matches')).values('id','step_index','image')),
+        additional_final_views=list(current_evidence(project.final_assessments).values('id','image')))
     if existing:
         existing.assessment=assessment;existing.save(update_fields=['assessment'])
     else:
@@ -414,11 +457,11 @@ def completions(request):
         from .verification import strict,VERSION as VERIFICATION_VERSION
         final=None
         if human_project(project):
-            final=project.final_assessments.first()
+            final=current_evidence(project.final_assessments).first()
             if not final or final.assessment.get('verdict')!='user_confirmed' or final.assessment.get('confirmation_version')!='human-confirmation-v1':
                 raise Problem('Submit a new whole-product photo and explicitly confirm your own inspection before completion.',409)
         elif strict(project):
-            final=project.final_assessments.first()
+            final=current_evidence(project.final_assessments).first()
             if not final or final.assessment.get('verdict')!='meets_requirements' or not final.assessment.get('validated') or final.assessment.get('verification_version')!=VERIFICATION_VERSION:
                 raise Problem('A separate finished-product assessment must meet the visible project requirements before completion.',409)
         photo=final or project.step_photos.filter(step_index=len(project.steps)-1,status='ai_matches').first()

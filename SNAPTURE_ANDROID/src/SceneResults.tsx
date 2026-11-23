@@ -8,6 +8,7 @@ import DetectionItemCard from './DetectionItemCard';
 import DisposalObjectRow from './DisposalObjectRow';
 import ScreeningOutcome from './ScreeningOutcome';
 import ScanResult from './ScanResult';
+import {Processing} from './UpcyclingUI';
 import { MATERIAL_NAMES, sceneItemTitle, isUpcyclingMaterial, hasUnidentifiedMaterial, materialReview } from './detectionPresentation';
 
 export const GROUP_COLORS: Record<string, string> = { biodegradable: '#247544', recyclable: '#19739c', non_biodegradable: '#715a98', special: '#a24432', review: '#896322' };
@@ -51,12 +52,17 @@ function needsReview(item:SceneItem) {
   return item.score<.28 && item.prediction.input_method!=='manual' && !item.identification?.user_object_name && item.identification?.object_prediction.source!=='whole_image_classifier';
 }
 function suppressed(item:SceneItem) {return item.detection_status==='excluded' || item.detection_status==='duplicate';}
+function detectionLabel(item:SceneItem){
+  const supported=isUpcyclingMaterial(item.prediction);
+  const hazardous=itemGroup(item)==='special';
+  return hazardous || supported?`${item.name} · ${hazardous?'Hazardous':'Supported'}`:'Out of scope';
+}
 export function containRect(width: number, height: number, boxWidth: number, boxHeight: number) {
   const scale = Math.min(boxWidth / width, boxHeight / height);
   return { x: (boxWidth - width * scale) / 2, y: (boxHeight - height * scale) / 2, width: width * scale, height: height * scale };
 }
 
-export default function SceneResults({ initial, onBack, onReview, onRetry, onOpenGuide, historical=false, selectedPredictionId, onSceneChange, onProceed }: { initial: ScanScene; onBack: () => void; onReview?: (prediction: Prediction) => void; onRetry: () => void; onOpenGuide?: (prediction: Prediction, ideaId: string) => Promise<void>; historical?:boolean; selectedPredictionId?:number; onProceed?:(prediction:Prediction)=>void; onSceneChange?:(scene:ScanScene)=>void }) {
+export default function SceneResults({ initial, onBack, onReview, onRetry, onOpenGuide, historical=false, selectedPredictionId, onSceneChange, onProceed,onSaveRecommendations }: { onSaveRecommendations?:()=>void; initial: ScanScene; onBack: () => void; onReview?: (prediction: Prediction) => void; onRetry: () => void; onOpenGuide?: (prediction: Prediction, ideaId: string) => Promise<void>; historical?:boolean; selectedPredictionId?:number; onProceed?:(prediction:Prediction)=>void; onSceneChange?:(scene:ScanScene)=>void }) {
   const [scene, setScene] = useState(initial);
   const [error, setError] = useState('');
   const [phase,setPhase]=useState<'selection'|'handling'>(initial.disposal_selection?.confirmed?'handling':'selection');
@@ -123,7 +129,7 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
   const uncertainCount=scene.items.filter(needsReview).length;
   const visibleItems=scene.items.filter(item=>!suppressed(item) && (single || !needsReview(item) || showUncertain || discardIds.includes(item.id)));
   // Opening the review list must never turn a weak guess back into a photo box.
-  const eligible = scene.items.filter(item=>!hasUnidentifiedMaterial(item.prediction) && canDraw(item) && item.display_box!==false && !needsReview(item) && !suppressed(item) && item.identification?.object_prediction.source!=='whole_image_classifier');
+  const eligible = scene.items.filter(item=>(item.detection_status==='accepted' || !hasUnidentifiedMaterial(item.prediction)) && canDraw(item) && item.display_box!==false && !needsReview(item) && !suppressed(item) && item.identification?.object_prediction.source!=='whole_image_classifier');
   const drawn = focusBox ? [] : eligible;
   const stageHeight = single ? 280 : 360;
   const rect = containRect(scene.width,scene.height,photoWidth,stageHeight);
@@ -169,7 +175,7 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
     }catch(reason){if(mounted.current)setError(reason instanceof Error?reason.message:'Unable to confirm items. Your selection has been kept.');}
     finally{busy.current=false;if(mounted.current)setConfirming(false);}
   };
-  if(singleFrame && single && scene.status==='complete' && (!historical || activeItems[0].prediction.scan_snapshot_available))return <ScanResult prediction={activeItems[0].prediction} historical={historical} onBack={onBack} onRetry={onRetry} onChange={value=>{const updated={...scene,items:scene.items.map(item=>item.prediction.id===value.id?{...item,prediction:value}:item)};setScene(updated);changed.current?.(updated);}}/>;
+  if(singleFrame && single && scene.status==='complete' && (!historical || activeItems[0].prediction.scan_snapshot_available))return <ScanResult prediction={activeItems[0].prediction} historical={historical} onBack={onBack} onRetry={onRetry} onSaved={onSaveRecommendations} onChange={value=>{const updated={...scene,items:scene.items.map(item=>item.prediction.id===value.id?{...item,prediction:value}:item)};setScene(updated);changed.current?.(updated);}}/>;
   return <View style={s.screen}><ScrollView ref={scroll} contentContainerStyle={s.page}>
     <Action title="Back" onPress={onBack} secondary />
     <Text style={s.title}>{phase==='selection'?(singleFrame?'Check framed item':'Check detected items'):'Your next steps'}</Text>
@@ -188,12 +194,17 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
         </React.Fragment>;
       }):null}
     </View>
+    {drawn.length>0?<View style={{marginBottom:8}}>
+      {drawn.map(item=><Pressable key={item.id} accessibilityRole="button" onPress={()=>recommendationItem?showPhoto(item):chooseBox(item)} style={{minHeight:44,justifyContent:'center'}}>
+        <Text style={s.body}>{numbers.get(item.id)}. {detectionLabel(item)}</Text>
+      </Pressable>)}
+    </View>:null}
     <QualityFeedback quality={scene.quality} />
     {scene.truncated ? <Text style={s.low}>The detector reached its proposal limit. Some regions are not shown. Use a separate photo or mark a missed item.</Text> : null}
     {phase==='selection' && !historical && !singleFrame && scene.status === 'complete' ? <Action title="Mark a missed item" secondary disabled={confirming} onPress={() => setMarking(true)} /> : null}
     {!unsupportedOnly && phase==='handling'?<Action title="Change selected items" secondary onPress={()=>{edited.current=true;setPhase('selection');}}/>:null}
     {error || scene.error ? <Text accessibilityRole="alert" style={s.error}>{error || scene.error}</Text> : null}
-    {scene.status==='processing' ? <View style={s.card}><Text style={s.heading}>Analyzing this photo...</Text><Text style={s.body}>This result updates automatically when analysis finishes.</Text></View> : null}
+    {scene.status==='processing' ? <View style={s.card}><Processing message="Checking your item. Please wait."/></View> : null}
     {unsupportedOnly?<View style={s.card}><Text style={s.heading}>{materialIssue.title}</Text><Text style={s.body}>{materialIssue.message}</Text></View>:null}
     {reviewItem?<View style={s.card}><Text style={s.heading}>{materialIssue.title}</Text>{suggestedCategory && MATERIAL_NAMES[suggestedCategory]?<Text style={s.body}>{`Possible ${MATERIAL_NAMES[suggestedCategory]}. This is not a confirmed result.`}</Text>:null}<Text style={s.body}>{materialIssue.message}</Text></View>:null}
     {!unsupportedOnly && !reviewItem && scene.items.length ? <Text accessibilityRole="header" style={s.itemsTitle}>Category result</Text> : null}

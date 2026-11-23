@@ -46,7 +46,9 @@ def parse_session(request, details=None):
     files=request.FILES.getlist('additional_views')
     concern=request.FILES.getlist('concern_photo')
     expects_concern=(details or {}).get('inspection_report')=='concern_photo'
-    if bool(concern)!=expects_concern:raise ValueError('Provide at least one close-up when you report a concern.')
+    hazard_report=(details or {}).get('reported_concern')=='contamination' or (details or {}).get('moisture_cause') in {'Oil','Chemical'}
+    if (concern and not expects_concern) or (expects_concern and not concern and not hazard_report):
+        raise ValueError('Add a close-up of the problem before checking the item.')
     if 'concern_frames' in request.POST:
         concern_frames=json.loads(request.POST['concern_frames'])
     else:
@@ -80,12 +82,18 @@ def parse_session(request, details=None):
 def attach(record,views,saved_files=None):
     from predictions.material_classifier import classify_material
     from .human_assisted import condition_record
-    from .workflow import inspection_first
-    guided_photos=bool((record.image_quality.get('scan_details') or {}).get('capture_mode'))
+    from .workflow import VISIBLE_INSPECTION_POLICY, inspection_first
+    details = record.image_quality.get('scan_details') or {}
+    guided_photos=bool(details.get('capture_mode'))
     for index,(name,image,purpose) in enumerate(views):
         observations={'purpose':purpose}
         if purpose=='closeup' or not inspection_first(record) or guided_photos:
             observations['condition']=condition_record(record,image,purpose='condition',material=record.decision,view='close-up' if purpose=='closeup' else name)
+            if (purpose == 'closeup' and record.decision == 'paper'
+                    and details.get('condition_policy') == VISIBLE_INSPECTION_POLICY
+                    and not observations['condition'].get('validated')):
+                from .paper_condition import screen_paper
+                observations['condition']['paper_screen'] = screen_paper(image)
             if purpose=='interior':
                 condition=observations['condition']
                 observations['condition']={**condition,'observations':[
@@ -108,6 +116,8 @@ def classification(record):
     if enabled(record):
         decision=verdict(record)
         material=(record.image_quality.get('material_prediction') or {})
+        if decision.get('basis') == 'visible_stain':
+            return {**decision, 'kind':'disposal'}
         if decision['code']=='unsupported' and material.get('status')=='not_applicable':
             return {**decision, 'kind':'disposal', 'reason':material.get('basis') or decision['reason'],
                     'next_action':'Keep it separate and ask your barangay or CESD how to sort or dispose of this item.'}
@@ -145,6 +155,7 @@ def freeze(record,primary_view='front'):
     summary=visual_summary(record)
     result={'version':'scan-session-v1','prediction':_serialize(record),'visual':summary,
             'suggestions':suggestions(record),'classification':classification(record),'object':item.name if item else record.model_class,
+            'material_match_scores':record.image_quality.get('material_match_scores', []),
             'photos':[{'view':primary_view,'image_url':item.scene.image.url if item and item.scene.image else (record.image.url if record.image else None)},*summary['views']]}
     if result['classification']['kind']!='supported':result['suggestions']={'items':[],'outcome':'no_suitable_project','message':result['classification']['reason'],'facts':{}}
     result=json.loads(json.dumps(result,default=str))

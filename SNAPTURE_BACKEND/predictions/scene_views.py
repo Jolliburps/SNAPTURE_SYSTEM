@@ -164,19 +164,58 @@ def material_preview(request):
         return JsonResponse({'status':'photo_review','reason':'The image or guide frame could not be read. Retake the photo with the whole item inside the guide.'})
 
     unavailable = {'status':'unavailable','reason':'The camera screening models are unavailable right now. Try the material check again later.'}
+    expected = request.POST.get('expected_material')
+    view = request.POST.get('expected_view')
+    if expected is not None:
+        from core.materials import SCOPE_LABELS
+        plan = capture_plan(expected)
+        if expected not in SCOPE_LABELS or (view not in plan['views'] and not (view == 'inside' and plan['inside'])):
+            return JsonResponse({'detail':'Choose a required view for this material.'}, status=400)
+        from .image_quality import quality_report
+        flags = [flag['message'] for flag in quality_report(cropped)['flags']
+                 if flag['code'] in {'dark', 'blur', 'low_resolution'}]
+        if flags:
+            return JsonResponse({'status':'photo_review','reason':flags[0]})
     if not scene_detector.inference_lock.acquire(blocking=False):
         return JsonResponse({'detail':'Another image is being analyzed. Try the material check again.'}, status=429)
     try:
         if not scene_detector.preview_available() or not model_status()['loaded']:
             return JsonResponse(unavailable)
+        if expected is not None and expected != 'paper':
+            from upcycling.workflow import accepted_material
+            evidence = classify_material(cropped) if view != 'inside' else {}
+            match = accepted_material(evidence)
+            if match and match != expected and evidence['confidence'] >= .90:
+                return JsonResponse({'status':'photo_review','reason':'This photo appears to show a different material. Retake the requested side of the same item.'})
+            result = {'status':'view_ready'}
+            if request.POST.get('focus_view') == '1':
+                try:
+                    proposals, truncated = scene_detector.detect(cropped, scope_preview=True)
+                    target = select_region(proposals, truncated)
+                    if (target and target['detection_status']=='accepted'
+                            and (target.get('material')==expected or (
+                                expected in {'pete_bottles','hdpe_containers'} and target['name'] in PLASTIC_PROMPTS))):
+                        result['box'] = overlay_box(target, bounds, image)
+                except (FrameReviewRequired, RuntimeError, OSError, ValueError, ImportError):
+                    pass
+            return JsonResponse(result)
         result, row = screen(cropped)
+        if expected is not None:
+            if result.get('label') == expected and result['status'] == 'supported':
+                return JsonResponse({'status':'view_ready', **({'box':overlay_box(row,bounds,image)} if row else {})})
+            return JsonResponse({'status':'photo_review','reason':result['reason']})
     except (RuntimeError, OSError, ValueError, ImportError):
         logger.warning('Main-photo material check unavailable', exc_info=True)
         return JsonResponse(unavailable)
     finally:
         scene_detector.inference_lock.release()
+    regions = result.pop('_regions', ())
+    if regions:
+        result.update(regions=[{'box':overlay_box(region, bounds, image),'object_name':region['name']} for region in regions],
+                      image_width=image.width,image_height=image.height)
     if row:
-        result.update(box=overlay_box(row, bounds, image), image_width=image.width, image_height=image.height)
+        result.update(box=overlay_box(row, bounds, image), image_width=image.width, image_height=image.height,
+                      object_name=row['name'])
         if result['status']=='supported':
             result['token'] = sign_preview(request.api_user.pk, hashlib.sha256(photo_bytes).hexdigest(), bounds, row)
             result['capture_plan'] = capture_plan(result['label'])
@@ -224,7 +263,12 @@ def scenes(request):
                 return JsonResponse({'detail':'Enter valid scan details.'},status=400)
             except ValueError as error:
                 return JsonResponse({'detail':str(error)},status=400)
-        additional_views,primary_view=parse_session(request,details)
+        try:
+            additional_views,primary_view=parse_session(request,details)
+        except json.JSONDecodeError:
+            return JsonResponse({'detail':'The photo details could not be read. Retake the affected photo.'},status=400)
+        except ValueError as error:
+            return JsonResponse({'detail':str(error)},status=400)
         if additional_views and not single:raise ValueError('Additional views require a single-item scan.')
         if single and not request.POST.get('frame'): raise ValueError()
         photo_bytes = uploaded.read()
@@ -257,6 +301,13 @@ def scenes(request):
             # only the visible guide crop. Outside pixels are not retained.
             image = image.crop(frame)
             frame = (0,0,image.width,image.height)
+        if (details or {}).get('condition_policy')=='visible-inspection-v2':
+            seen={hashlib.sha256(jpeg_bytes(image)).digest()}
+            for name,view_image,purpose in additional_views:
+                digest=hashlib.sha256(jpeg_bytes(view_image)).digest()
+                if digest in seen:
+                    return JsonResponse({'detail':f'The {name} photo was already used. Take a new photo showing the requested view.'},status=400)
+                seen.add(digest)
     except BadSignature:
         return JsonResponse({'detail':'The material check expired or does not match the main photo. Retake the main photo to check it again.'},status=409)
     except MissingScanViews as error:
@@ -320,6 +371,7 @@ def scenes(request):
                                    'detection_filter':{'version':scene_detector.FILTER_VERSION,'status':row['detection_status'],
                                                        'reason':row['detection_reason'] if row['detection_status']=='review' else ''},
                                    'object_source':row.get('source', 'model'),
+                                   'material_match_scores':row.get('material_match_scores', []),
                                    'localized_box':bx if row['detection_status']=='accepted' and row.get('source')!='whole_image_classifier' else None,
                                    'classification_crop':[crop_box[0]/focused.width,crop_box[1]/focused.height,
                                                           crop_box[2]/focused.width,crop_box[3]/focused.height],

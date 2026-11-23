@@ -30,10 +30,10 @@ class VerificationFixture:
                 'quality':{'usable':True,'guidance':''},'feedback':'Visible fold meets the checkpoint.',
                 'criteria':criteria if criteria is not None else [{'id':'step_0','status':'met','evidence':'Fold line is visible.'}],**extra}
 
-    def upload(self, index=0, color='white', auth=None, project=None):
+    def upload(self, index=0, color='white', auth=None, project=None, **fields):
         data=BytesIO();Image.new('RGB',(120,120),color).save(data,format='JPEG')
         return self.client.post(f'/api/upcycling/projects/{(project or self.project).pk}/steps/{index}/',
-                                {'image':SimpleUploadedFile('frame.jpg',data.getvalue(),content_type='image/jpeg')},**(auth or self.auth))
+                                {'image':SimpleUploadedFile('frame.jpg',data.getvalue(),content_type='image/jpeg'),**fields},**(auth or self.auth))
 
     def assess(self, result):
         with patch('upcycling.verification.import_string',return_value=lambda **kw: result):
@@ -56,6 +56,20 @@ class VerificationTests(VerificationFixture, TestCase):
         self.assertEqual(self.upload(auth=foreign).status_code,404)
         result=self.client.patch(f'/api/projects/{self.project.pk}/steps/0/',json.dumps({'completed':True}),content_type='application/json',**self.auth)
         self.assertEqual(result.status_code,409)
+
+    def test_replacing_step_invalidates_later_checkpoints_but_preserves_evidence(self):
+        def output(step_index, **kwargs):
+            return self.response(criteria=[{'id': f'step_{step_index}', 'status':'met', 'evidence':'Visible result.'}])
+        with patch('upcycling.verification.import_string', return_value=output):
+            self.assertEqual(self.upload().json()['project']['progress_percent'],33)
+            later = self.upload(index=1, color='blue').json()['project']
+            self.assertEqual(later['progress_percent'],67)
+            self.assertEqual(self.upload(color='green').status_code,409)
+            replaced = self.upload(color='green',replace_accepted='true').json()['project']
+        self.assertEqual(replaced['completed_steps'],[0])
+        self.assertEqual(replaced['progress_percent'],33)
+        self.assertEqual(len(replaced['step_photos']),1)
+        self.assertEqual(StepPhoto.objects.count(),3)
 
     def test_unavailable_or_unapproved_model_cannot_unlock(self):
         with self.settings(SNAPTURE_VISUAL_ASSESSOR=''):

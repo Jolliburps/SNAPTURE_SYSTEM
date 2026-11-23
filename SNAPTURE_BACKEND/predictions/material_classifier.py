@@ -10,7 +10,7 @@ PREPROCESSING = {'version':'rgb-bilinear-v1', 'orientation':'EXIF corrected',
                  'resize':'model input size, bilinear', 'normalization':'embedded in saved model'}
 
 
-PLASTIC_PROMPTS = {'plastic bottle', 'plastic jug or container'}
+PLASTIC_PROMPTS = {'plastic bottle', 'plastic jug or container', 'plastic detergent bottle'}
 PLASTIC_MATERIALS = {'pete_bottles', 'hdpe_containers'}
 
 
@@ -77,7 +77,7 @@ def recognition_result(record):
     """
     evidence = (record.image_quality or {}).get('material_prediction') or {}
     status = evidence.get('status')
-    scope = ((record.answers or {}).get('suitability_facts') or {}).get('material_scope_report') or {}
+    scope = ((getattr(record, 'answers', None) or {}).get('suitability_facts') or {}).get('material_scope_report') or {}
     if scope.get('value') == 'out_of_scope':
         return {'status':'unsupported', 'suggested_label':None,
                 'reason':'You reported an item outside the seven supported categories.'}

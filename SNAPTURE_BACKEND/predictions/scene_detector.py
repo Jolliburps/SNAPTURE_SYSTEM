@@ -7,22 +7,32 @@ from PIL import ImageOps
 MODEL_DIR = Path(settings.SNAPTURE_ML_DIR) / 'models' / 'owlvit-base-patch32'
 PROMPTS = [
     ('plastic bottle', 'unknown_unsupported'), ('plastic jug or container', 'unknown_unsupported'),
+    ('plastic detergent bottle', 'unknown_unsupported'),
     # Contrast examples are rejection evidence, not additional trained classes.
     ('drinking cup or tumbler', 'unknown_unsupported'), ('foam food cup', 'unknown_unsupported'),
     ('cardboard box or cardboard scrap', 'cardboard'), ('paper scrap', 'paper'),
+    ('open cardboard box', 'cardboard'), ('corrugated cardboard', 'cardboard'),
     ('sheet of printed paper', 'paper'),
     ('cloth or fabric scrap', 'fabric_scraps'), ('wood scrap', 'dry_untreated_wood_scraps'),
+    ('wooden board or plank', 'dry_untreated_wood_scraps'), ('wooden block or offcut', 'dry_untreated_wood_scraps'),
     ('glass bottle or glass jar', 'unknown_unsupported'), ('metal can', 'unknown_unsupported'),
     ('glass drinking cup', 'unknown_unsupported'), ('broken glass', 'unknown_unsupported'),
+    ('mirror', 'unknown_unsupported'), ('tabletop vanity mirror', 'unknown_unsupported'),
+    ('shoe', 'unknown_unsupported'), ('dress shoe', 'unknown_unsupported'),
+    ('loafer', 'unknown_unsupported'), ('sneaker', 'unknown_unsupported'),
     ('metal spoon or fork', 'unknown_unsupported'), ('metal tool', 'unknown_unsupported'),
-    ('food scraps or fruit peel', 'unknown_unsupported'), ('dry leaf', 'unknown_unsupported'),
+    ('food scraps or fruit peel', 'unknown_unsupported'), ('leftover cooked food', 'unknown_unsupported'),
+    ('banana peel', 'unknown_unsupported'), ('fruit and vegetable peelings', 'unknown_unsupported'),
+    ('dry leaf', 'unknown_unsupported'),
     ('plastic bag or plastic wrapper', 'unknown_unsupported'), ('battery', 'unknown_unsupported'),
-    ('plastic sachet', 'unknown_unsupported'), ('disposable diaper', 'unknown_unsupported'),
+    ('plastic sachet', 'unknown_unsupported'), ('stuffed toy', 'unknown_unsupported'),
+    ('disposable diaper', 'unknown_unsupported'),
     ('cigarette butt', 'unknown_unsupported'), ('fluorescent light bulb', 'unknown_unsupported'),
-    ('syringe', 'unknown_unsupported'), ('paint can', 'unknown_unsupported'),
+    ('syringe', 'unknown_unsupported'), ('used medical needle', 'unknown_unsupported'),
+    ('used blood-stained bandage', 'unknown_unsupported'), ('paint can', 'unknown_unsupported'),
     ('electronic waste', 'unknown_unsupported'), ('unfamiliar discarded object', 'unknown_unsupported'),
     ('computer keyboard', None), ('computer monitor', None), ('wristwatch', None),
-    ('computer mouse', None), ('laptop computer', None), ('mobile phone', None),
+    ('computer mouse', None), ('laptop computer', None), ('mobile phone', 'unknown_unsupported'),
     ('towel', 'fabric_scraps'), ('wallet', 'unknown_unsupported'),
     ('fabric baseball cap', 'fabric_scraps'),
     ('knitted hat or beanie', 'fabric_scraps'),
@@ -38,13 +48,19 @@ HUMAN_NAMES = {'person','human hand','human foot','human leg','human arm','cloth
 BACKGROUND_NAMES = {name for name, material in PROMPTS if material is None}
 # Recognizing a belonging does not establish whether it is waste. Keep these
 # distinct from material queries when suppressing overlapping proposals.
-OBJECT_NAMES = BACKGROUND_NAMES | {'towel', 'blanket', 'bed sheet', 'pillow', 'wallet', 'comb', 'coconut shell'}
+OBJECT_NAMES = BACKGROUND_NAMES | {'mobile phone', 'towel', 'blanket', 'bed sheet', 'pillow', 'wallet', 'comb', 'coconut shell'}
 DISPLAY_THRESHOLD = .28  # Proposal-score cutoff, not a calibrated accuracy percentage.
 MIN_PROPOSAL_SCORE = .1
 FILTER_VERSION = 'conservative-object-filter-v5'
 TEXTILE_NAMES = {'cloth or fabric scrap','towel','blanket','bed sheet','pillow','fabric baseball cap','knitted hat or beanie'}
 GLASS_QUERIES = {'glass bottle or glass jar','glass drinking cup','broken glass'}
+MIRROR_QUERIES = {'mirror', 'tabletop vanity mirror'}
+FOOTWEAR_QUERIES = {'shoe', 'dress shoe', 'loafer', 'sneaker'}
 METAL_QUERIES = {'metal can','metal spoon or fork','metal tool'}
+FOOD_WASTE_QUERIES = {'food scraps or fruit peel', 'leftover cooked food', 'banana peel', 'fruit and vegetable peelings'}
+WRAPPER_QUERIES = {'plastic bag or plastic wrapper', 'plastic sachet'}
+ELECTRONICS_QUERIES = {'electronic waste', 'mobile phone', 'computer keyboard',
+                       'computer monitor', 'computer mouse', 'laptop computer'}
 # Provisional abstention rules, not measured accuracy or a calibrated confidence
 # threshold. Exact textile names stay unconfirmed even above these cutoffs.
 TEXTILE_REVIEW_BELOW = .45
@@ -72,10 +88,17 @@ def iou(a, b):
 
 
 def family(name):
+    if name in MIRROR_QUERIES: return 'mirror'
+    if name in FOOTWEAR_QUERIES: return 'footwear'
     if name in GLASS_QUERIES: return 'glass'
     if name in METAL_QUERIES: return 'metal'
+    if name in FOOD_WASTE_QUERIES: return 'food-waste'
+    if name in WRAPPER_QUERIES: return 'wrapper'
+    if name in ELECTRONICS_QUERIES: return 'electronics'
     if name in {'paper scrap','sheet of printed paper'}: return 'paper'
-    if name in {'plastic bottle','plastic jug or container'}: return 'plastic-container'
+    if name in {'cardboard box or cardboard scrap','open cardboard box','corrugated cardboard'}: return 'cardboard'
+    if name in {'plastic bottle','plastic jug or container','plastic detergent bottle'}: return 'plastic-container'
+    if name in {'wood scrap','wooden board or plank','wooden block or offcut'}: return 'wood'
     if name in TEXTILE_NAMES - {'pillow'}: return 'textile'
     return name
 

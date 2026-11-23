@@ -10,6 +10,31 @@ from django.utils.module_loading import import_string
 VERSION = 'project-verification-v1'
 
 
+def finished_reference_image(context):
+    """Load only a matching, versioned public tutorial asset from local storage."""
+    from django.http import Http404
+    from PIL import Image
+    from core.tutorial_media import ASSETS, tutorial_asset_path
+
+    reference = context.get('reference') or {}
+    photos = reference.get('photos') or {}
+    if photos.get('approved_for_app') is not True:
+        return None
+    photo = photos.get('finished') or {}
+    url = photo.get('url', '')
+    prefix = '/api/tutorial-assets/'
+    if not isinstance(url, str) or not url.startswith(prefix):
+        return None
+    name = url.removeprefix(prefix)
+    if not photo.get('sha256') or ASSETS.get(name) != photo['sha256']:
+        return None
+    try:
+        with Image.open(tutorial_asset_path(name)) as image:
+            return image.convert('RGB')
+    except (OSError, Http404):
+        return None
+
+
 def strict(project):
     from .workflow import VERSION as CAMERA_VERSION
     return project.reference.get('workflow_version') == CAMERA_VERSION
@@ -44,12 +69,21 @@ def capabilities(project):
 
 
 def manual_confirmation_available(project, step_available, final_available):
+    from .assessment import current_evidence
     from .workflow import inspection_first
+    if not (strict(project) and project.reference.get('photo_workflow')
+            and project.source_prediction_id and inspection_first(project.source_prediction)
+            and step_criteria(project) and final_criteria(project)):
+        return False
+    if not step_available or not final_available:
+        return True
+    next_step = next((index for index in range(len(project.steps)) if index not in project.completed_steps), None)
+    if next_step is not None:
+        latest = current_evidence(project.step_photos.filter(step_index=next_step)).first()
+    else:
+        latest = current_evidence(project.final_assessments).first()
     return bool(
-        (not step_available or not final_available)
-        and strict(project) and project.reference.get('photo_workflow')
-        and project.source_prediction_id and inspection_first(project.source_prediction)
-        and step_criteria(project) and final_criteria(project)
+        latest and latest.assessment.get('status') == 'unavailable'
     )
 
 
@@ -106,7 +140,10 @@ def check(image, project, purpose, criteria, **context):
 
 
 def assess_final(image, project, **context):
-    result=check(image,project,'project_final',final_criteria(project),**context)
+    reference=project.reference
+    result=check(image,project,'project_final',final_criteria(project),
+                 reference={key:reference.get(key) for key in ('key','version','digest','photos') if reference.get(key)},
+                 **context)
     code={'verified':'meets_requirements','needs_correction':'needs_improvement'}.get(result['verdict'],'unable_to_assess')
     if code=='needs_improvement' and any(c['status']=='missing' for c in result['criteria']):code='incomplete'
     titles={'meets_requirements':'Meets Visible Project Requirements','needs_improvement':'Needs Improvement',

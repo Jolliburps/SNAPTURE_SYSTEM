@@ -1,62 +1,95 @@
-import React,{useEffect,useState} from 'react';
-import {Image,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import React,{useEffect,useRef,useState} from 'react';
+import {BackHandler,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import Text from './PublicText';
 import ShieldAlert from 'lucide-react-native/icons/shield-alert';
 import Trash from 'lucide-react-native/icons/trash';
-import Recycle from 'lucide-react-native/icons/recycle';
-import {imageUrl,type Prediction} from './api';
-import {upcyclingRequest,type Suggestions,type VisualAssessment} from './upcyclingApi';
-import {Action,PrivatePhoto,Badge,ScreenHeader,u} from './UpcyclingUI';
+import Bookmark from 'lucide-react-native/icons/bookmark';
+import Camera from 'lucide-react-native/icons/camera';
+import {imageUrl,type Prediction,type PreviewMaterialScore} from './api';
+import {saveRecommendations,upcyclingRequest,type Suggestions,type VisualAssessment} from './upcyclingApi';
+import {Action,PrivatePhoto,Processing,ReviewablePhoto,Badge,ScreenHeader,u} from './UpcyclingUI';
 import SuitabilityProjects from './SuitabilityProjects';
-import {MATERIAL_NAMES,SCAN_MATERIAL_ICONS,SCAN_MATERIAL_NAMES,materialReview} from './detectionPresentation';
+import {MATERIAL_NAMES,SCAN_MATERIAL_NAMES,materialReview} from './detectionPresentation';
+import {BATCH_INSPECTION} from './BatchInspection';
 
-export type ResultSnapshot={prediction:Prediction;classification:{kind:string;reason:string;next_action?:string};object:string;photos:Array<{view:string;image_url:string|null}>;visual:VisualAssessment;suggestions:Suggestions};
-export default function ScanResult({prediction,historical=false,onBack,onRetry,onChange}:{prediction:Prediction;historical?:boolean;onBack:()=>void;onRetry:()=>void;onChange?:(p:Prediction)=>void}){
-  const [snapshot,setSnapshot]=useState<ResultSnapshot|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[index,setIndex]=useState(0),[attempt,setAttempt]=useState(0),[photoError,setPhotoError]=useState(false);
+type BatchWarning={usable:number;excluded:number};
+export type ResultSnapshot={prediction:Prediction;classification:{kind:string;title?:string;reason:string;next_action?:string;batch_warning?:BatchWarning;paper_batch_warning?:BatchWarning};object:string;photos:Array<{view:string;image_url:string|null}>;visual:VisualAssessment;suggestions:Suggestions;material_match_scores?:PreviewMaterialScore[]};
+export default function ScanResult({prediction,historical=false,onBack,onRetry,onChange,onSaved}:{prediction:Prediction;historical?:boolean;onBack:()=>void;onRetry:()=>void;onChange?:(p:Prediction)=>void;onSaved?:()=>void}){
+  const [snapshot,setSnapshot]=useState<ResultSnapshot|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[index,setIndex]=useState(0),[attempt,setAttempt]=useState(0);
   const [currentMatches,setCurrentMatches]=useState(false);
-  useEffect(()=>{let active=true;setLoading(true);setError('');upcyclingRequest<{snapshot:ResultSnapshot|null}>(`predictions/${prediction.id}/result/`).then(r=>{if(active)setSnapshot(r.snapshot);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[prediction.id,attempt]);
+  const [showDetails,setShowDetails]=useState(false),[saving,setSaving]=useState(false),[saveError,setSaveError]=useState('');
+  const saveLock=useRef(false);
+  useEffect(()=>{let active=true;setLoading(true);setError('');upcyclingRequest<{snapshot:ResultSnapshot|null;current_batch?:ResultSnapshot;current_paper_batch?:ResultSnapshot}>(`predictions/${prediction.id}/result/`).then(r=>{if(active)setSnapshot(r.current_batch ?? r.current_paper_batch ?? r.snapshot);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[prediction.id,attempt]);
   const p=historical?(snapshot?.prediction || prediction):prediction;
   const currentHazard=prediction.waste_identifier?.category==='C' || prediction.previous_contents==='Chemical or cleaning product';
   const kind=(!historical && currentHazard?'hazardous':null) || snapshot?.classification.kind ||
     (p.waste_identifier?.category==='C'?'hazardous':p.recognition?.status!=='supported'?'unsupported':'supported');
   const displayKind=kind==='supported' && !(p.decision in MATERIAL_NAMES)?'unsupported':kind;
-  const canCheckCurrent=historical && displayKind==='supported' && snapshot?.visual?.scan_details?.condition_policy==='inspection-first-v1';
-  const showSavedMatches=historical && !currentMatches;
+  const canCheckCurrent=historical && displayKind==='supported' && !!snapshot?.visual?.scan_details?.condition_policy;
+  const batchWarning=snapshot?.classification.batch_warning ?? snapshot?.classification.paper_batch_warning;
+  const showSavedMatches=historical && !currentMatches && !batchWarning;
   const review=materialReview(p);
   const guidedPhotos=!!snapshot?.visual?.scan_details?.capture_mode;
   const matches=snapshot?.suggestions;
-  const outcomeTitle=matches?.items.length?'Upcycling recommendations':
+  const singleInspection=snapshot?.visual?.scan_details?.condition_policy==='visible-inspection-v2';
+  const conditionBlocks=singleInspection && !!matches?.verdict && !['suitable','no_suitable_project'].includes(matches.verdict.code);
+  const outcomeTitle=conditionBlocks?'Item check result':matches?.items.length?'Upcycling recommendations':
     matches?.verdict?.code==='no_suitable_project'?'No matching upcycling project':'Item needs a closer check';
   const retryLabel=!historical && displayKind==='unsupported' && review.retake?'Retake scan':'Scan another item';
   const photos=snapshot?.photos || [{view:'front',image_url:p.original_image_url || p.image_url}];
   const photo=photos[index] || photos[0];
+  const materialScore=snapshot?.material_match_scores?.find(match=>match.label===p.decision)?.score;
+  const canSave=!!onSaved && !historical && displayKind==='supported' && !conditionBlocks && !!matches?.items.length;
+  const leave=async(next:()=>void)=>{
+    if(saveLock.current)return;
+    if(!canSave){next();return;}
+    saveLock.current=true;setSaving(true);setSaveError('');
+    try{await saveRecommendations(p.id);next();}
+    catch(e){setSaveError(e instanceof Error?e.message:'Could not save your recommendations. Try again.');}
+    finally{saveLock.current=false;setSaving(false);}
+  };
+  useEffect(()=>{
+    if(!onSaved)return;
+    const sub=BackHandler.addEventListener('hardwareBackPress',()=>{void leave(onBack);return true;});
+    return()=>sub.remove();
+  });
   return <ScrollView contentContainerStyle={[u.page,s.page]} showsVerticalScrollIndicator={false}>
-    <ScreenHeader backLabel="Back" backAccessibilityLabel={historical?'Back to scan history':'Back from scan result'} onBack={onBack}/>
-    <Text accessibilityRole="header" style={s.title}>{displayKind==='hazardous'?'HAZARDOUS WASTE':displayKind==='disposal'?'For disposal or recycling':displayKind==='unsupported'?review.title:guidedPhotos?outcomeTitle:historical?'Your saved item':'Your scanned item'}</Text>
+    <ScreenHeader backLabel="Back" backAccessibilityLabel={historical?'Back to scan history':'Back from scan result'} disabled={saving} onBack={()=>{void leave(onBack);}}/>
+    <Text accessibilityRole="header" style={s.title}>{displayKind==='hazardous'?'HAZARDOUS WASTE':displayKind==='disposal'?(snapshot?.classification.title || 'For disposal or recycling'):displayKind==='unsupported'?review.title:guidedPhotos?outcomeTitle:historical?'Your saved item':'Your scanned item'}</Text>
     {historical?<Text style={u.small}>Saved on {new Date(p.created_at).toLocaleString()} - no new detection</Text>:null}
-    {loading?<Text style={u.small}>Loading saved assessment...</Text>:null}
+    {loading?<Processing message="Loading your assessment. Please wait."/>:null}
     {error?<><Text style={u.error}>{error}</Text><Action title="Retry scan result" onPress={()=>setAttempt(v=>v+1)}/></>:null}
     {displayKind==='hazardous'?<View style={[u.card,{backgroundColor:'#fff1e8',borderColor:'#edc5a8'}]}><ShieldAlert size={32} color="#a33e21"/><Text style={[u.heading,{color:'#a33e21'}]}>Keep this item separate</Text><Text style={u.body}>{snapshot?.classification.reason || 'This item requires special handling.'}</Text><Text style={u.body}>{snapshot?.classification.next_action || 'Ask your barangay or CESD how to handle this item.'}</Text><Text style={u.body}>This item is not eligible for upcycling.</Text></View>:null}
-    {displayKind==='disposal'?<View style={u.card}><Trash size={30} color="#725124"/><Text style={u.body}>{snapshot?.classification.reason}</Text><Text style={u.body}>{snapshot?.classification.next_action}</Text></View>:null}
-    <View style={s.photoCard}>
-      {photo?.image_url && !photoError?(photo.image_url.startsWith('/api/upcycling/')?<PrivatePhoto path={photo.image_url} label="Original scanned photo"/>:<Image accessibilityLabel="Original scanned photo" source={{uri:imageUrl(photo.image_url)}} onError={()=>setPhotoError(true)} resizeMode="contain" style={s.photo}/>):<View style={{height:160,justifyContent:'center',alignItems:'center'}}><Text style={u.small}>Photo unavailable. Your saved result is still here.</Text></View>}
+    {displayKind==='disposal'?<View accessibilityRole="alert" style={[u.card,{backgroundColor:'#fff1e8',borderColor:'#edc5a8'}]}><Trash size={30} color="#a33e21"/><Text style={u.body}>{snapshot?.classification.reason}</Text><Text style={u.body}>{snapshot?.classification.next_action}</Text></View>:null}
+    {displayKind==='supported'?<View style={s.assessment}>
+      <Text style={s.material}>{SCAN_MATERIAL_NAMES[p.decision] || p.title}</Text>
+      {batchWarning?<View accessibilityRole="alert" style={[u.card,{backgroundColor:'#fff7e9',borderColor:'#e5c69e'}]}>
+        <Text style={u.heading}>Set aside {BATCH_INSPECTION[p.decision]?.exclude || 'pieces with problems'}</Text>
+        <Text style={u.body}>{batchWarning.excluded} set aside. If you need to throw them away, ask your barangay how.</Text>
+        <Text style={u.body}>We use the {batchWarning.usable} pieces you kept and the size you entered to find projects.</Text>
+      </View>:null}
+      {materialScore!==undefined?<Text style={u.body}>{`${(materialScore*100).toFixed(1)}% model confidence`}</Text>:null}
+      {matches?.verdict && (!singleInspection || historical)?<Text style={u.body}>{matches.verdict.title}. {matches.verdict.reason}</Text>:historical?<Badge text="Saved assessment"/>:null}
+      {snapshot?.visual?.views?.filter(view=>view.warnings?.length).map(view=><View key={view.id}>
+        {view.warnings?.map(warning=><Text key={warning} accessibilityRole="alert" style={u.error}>{warning}</Text>)}
+        {view.image_url?<PrivatePhoto path={view.image_url} label={`${view.view} photo to review`} compact/>:null}
+      </View>)}
+      {guidedPhotos && !conditionBlocks && matches?.items.length?<Text style={u.body}>Open a project to see what you’ll need and how to make it.</Text>:null}
+    </View>:null}
+    {canCheckCurrent && !batchWarning?<Action title={currentMatches?'Show saved project matches':'Check current project matches'} onPress={()=>setCurrentMatches(value=>!value)}/>:null}
+    {!loading && !error && (displayKind==='supported' || (!historical && !guidedPhotos && displayKind==='unsupported'))?<SuitabilityProjects key={`${p.id}:${showSavedMatches}`} primaryView={snapshot?.photos[0]?.view} prediction={showSavedMatches?p:prediction} onChange={onChange} historical={showSavedMatches} saved={showSavedMatches?snapshot || undefined:undefined}/>:null}
+    {displayKind==='supported'?<Action title="View item details" label="View item photos and details" icon={Camera} expanded={showDetails} onPress={()=>setShowDetails(value=>!value)}/>:null}
+    {displayKind!=='supported' || showDetails?<><View style={s.photoCard}>
+      {photo?.image_url?(photo.image_url.startsWith('/api/upcycling/')?<PrivatePhoto key={photo.image_url} path={photo.image_url} label="Original scanned photo"/>:<ReviewablePhoto key={photo.image_url} label="Original scanned photo" source={{uri:imageUrl(photo.image_url)}} style={s.photo} box={index===0?p.focus_box:undefined}/>):<View style={{height:160,justifyContent:'center',alignItems:'center'}}><Text style={u.small}>Photo unavailable. Your saved result is still here.</Text></View>}
       <View style={s.photoCaption}><Text style={s.caption}>{(photo?.view || 'front').replace(/^./,letter=>letter.toUpperCase())} view</Text><Text style={s.photoCount}>{photos.length>1?`${index+1} of ${photos.length} photos`:'Item photo'}</Text></View>
     </View>
-    {photos.length>1?<View style={s.views}>{photos.map((v,i)=><Pressable key={`${v.view}-${i}`} accessibilityRole="button" accessibilityLabel={`Show ${v.view} view`} accessibilityState={{selected:index===i}} onPress={()=>{setIndex(i);setPhotoError(false);}} style={({pressed})=>[s.viewButton,index===i && s.viewSelected,pressed && {opacity:.8}]}><Text style={[s.viewLabel,index===i && s.viewLabelSelected]}>{v.view.replace(/^./,letter=>letter.toUpperCase())}</Text></Pressable>)}</View>:null}
+    {photos.length>1?<View style={s.views}>{photos.map((v,i)=><Pressable key={`${v.view}-${i}`} accessibilityRole="button" accessibilityLabel={`Show ${v.view} view`} accessibilityState={{selected:index===i}} onPress={()=>setIndex(i)} style={({pressed})=>[s.viewButton,index===i && s.viewSelected,pressed && {opacity:.8}]}><Text style={[s.viewLabel,index===i && s.viewLabelSelected]}>{v.view.replace(/^./,letter=>letter.toUpperCase())}</Text></Pressable>)}</View>:null}
+    {guidedPhotos?<Text style={u.small}>{snapshot?.visual?.limits}</Text>:null}</>:null}
     {displayKind==='unsupported' && !historical?<Text style={u.body}>{snapshot?.classification.reason || review.message}</Text>:null}
-    {displayKind==='supported'?<>
-      <View style={s.assessment}>{guidedPhotos?<Image source={SCAN_MATERIAL_ICONS[p.decision]} resizeMode="contain" style={{height:52,width:52}}/>:<Badge text={historical?'Saved assessment':'Preliminary material result'}/>}
-        <Text style={s.material}>{SCAN_MATERIAL_NAMES[p.decision] || p.title}</Text>
-        {guidedPhotos && matches?.items.length?<><Recycle size={22} color="#176b45"/><Text style={u.body}>Open a project to check what you need before you start.</Text></>:null}
-        {guidedPhotos && snapshot?.visual.capability?.condition_assessment==='unavailable'?<Text style={u.small}>The condition check uses your inspection answers when automatic photo checks are unavailable.</Text>:null}
-      </View>
-
-      {historical && !snapshot?<Text style={u.small}>This older scan has no frozen project suggestions. Its saved assessment is preserved; current catalog results are not substituted.</Text>:null}
-    </>:null}
-    {canCheckCurrent?<Action title={currentMatches?'Show saved project matches':'Check current project matches'} onPress={()=>setCurrentMatches(value=>!value)}/>:null}
-    {!loading && !error && (displayKind==='supported' || (!historical && !guidedPhotos && displayKind==='unsupported'))?<SuitabilityProjects key={`${p.id}:${showSavedMatches}`} primaryView={snapshot?.photos[0]?.view} prediction={showSavedMatches?p:prediction} onChange={onChange} historical={showSavedMatches} saved={showSavedMatches?snapshot || undefined:undefined}/>:null}
-    <Action title="Done with scan result" label="Done" variant="primary" onPress={onBack}/>
-    <View style={{alignItems:'center'}}><Pressable accessibilityRole="button" accessibilityLabel={retryLabel} onPress={onRetry} style={({pressed})=>({minHeight:48,paddingHorizontal:16,paddingVertical:12,justifyContent:'center',alignItems:'center',opacity:pressed?.7:1})}><Text style={{fontSize:14,lineHeight:21,fontWeight:'700',color:'#176b45',textAlign:'center'}}>{retryLabel}</Text></Pressable></View>
+    {saveError?<Text accessibilityRole="alert" style={u.error}>{saveError}</Text>:null}
+    {saving?<Processing message="Saving your recommendations. Please wait."/>:null}
+    {canSave && onSaved?<Action title="Save for later" icon={Bookmark} variant="primary" disabled={saving} onPress={()=>{void leave(onSaved);}}/>:null}
+    <Action title={retryLabel} icon={Camera} variant="ghost" disabled={saving} onPress={()=>{void leave(onRetry);}}/>
   </ScrollView>;
 }
 

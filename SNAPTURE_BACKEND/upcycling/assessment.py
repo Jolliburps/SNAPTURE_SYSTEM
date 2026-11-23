@@ -80,6 +80,27 @@ def validate_facts(value):
             result[key]={'value':item.strip(),'source':'user_confirmed'}
     return result
 
+
+def clear_closeup_screen(views):
+    closeups = [view.observations.get('condition', {}) for view in views
+                if view.observations.get('purpose') == 'closeup']
+    if not closeups:
+        return False
+    for evidence in closeups:
+        if evidence.get('paper_screen') == 'no_stain_seen':
+            continue
+        if evidence.get('status') != 'available' or not evidence.get('validated'):
+            return False
+        values = {row['field']: row['value'] for row in evidence.get('observations', [])
+                  if row.get('certainty') == 'clear'}
+        if (values.get('visible_contamination') not in {'none visible', 'clean'}
+                or values.get('wet_appearance') != 'dry'
+                or values.get('damage') not in {'none visible', 'minor tears or creases'}
+                or values.get('structural_appearance') == 'damaged appearance'):
+            return False
+    return True
+
+
 def facts_for(record):
     stored=(record.answers or {}).get('suitability_facts',{})
     facts={key:row['value'] for key,row in stored.items() if isinstance(row,dict) and 'value' in row}
@@ -94,7 +115,7 @@ def facts_for(record):
         facts['object_type']=item.name
     observations=[*(record.image_quality or {}).get('visual_assessment',{}).get('observations',[])]
     for view in (record.additional_views.all() if record.pk else []):observations.extend(view.observations.get('condition',{}).get('observations',[]))
-    from .workflow import enabled, inspection_first
+    from .workflow import VISIBLE_INSPECTION_POLICY, enabled, inspection_first, separated_batch_count
     if enabled(record):
         for field in VISIBLE - {'shape'}:facts.pop(field,None)
         views=list(record.additional_views.all()) if record.pk else []
@@ -128,6 +149,13 @@ def facts_for(record):
                 facts.update(condition='Clean and dry',inspection_condition_basis='user_reported')
             elif details.get('reported_concern')=='minor_damage':
                 facts.update(condition='Torn or crumpled, clean and dry',inspection_condition_basis='user_reported')
+            elif (details.get('condition_policy') == VISIBLE_INSPECTION_POLICY
+                  and clear_closeup_screen(views)):
+                facts.update(condition='Clean and dry', inspection_condition_basis='photo_screen')
+        if enabled(record) and (count := separated_batch_count(record, evidence)):
+            for field in VISIBLE:
+                facts.pop(field,None)
+            facts.update(condition='Clean and dry',quantity=count,inspection_condition_basis='user_reported')
     return facts
 
 def visual_summary(record):
@@ -158,7 +186,16 @@ def visual_summary(record):
                      if len(comparable_observation_values(key,items))>1)
     photos=(record.image_quality or {}).get('result_snapshot',{}).get('photos',[])
     primary_view=photos[0].get('view') if photos else None
-    from .workflow import inspection_first, verdict
+    from .workflow import VISIBLE_INSPECTION_POLICY, inspection_first, verdict, visible_concern
+    details = record.image_quality.get('scan_details') or {}
+    if details.get('condition_policy') == VISIBLE_INSPECTION_POLICY and details.get('inspection_report') == 'none_seen':
+        if visible_concern(primary):
+            conflicts.append('The front photo shows a concern. Review it before using this item.')
+        for view in views:
+            if visible_concern(view.observations.get('condition', {})):
+                warning = f'The {view.view} photo shows a concern. Review this area.'
+                view_warnings.setdefault(view.pk, []).append(warning)
+                conflicts.append(warning)
     condition_evidence=[primary,*[v.observations.get('condition',{}) for v in views if v.observations.get('purpose')!='interior']]
     if inspection_first(record) and not ((record.image_quality or {}).get('scan_details') or {}).get('capture_mode'):
         condition_evidence=[v.observations.get('condition',{}) for v in views if v.observations.get('purpose')=='closeup']
@@ -176,14 +213,20 @@ def visual_summary(record):
             'limits':'Appearance cannot establish chemical history, treatment, strength, or exact physical dimensions.'}
 
 
+def current_evidence(rows):
+    from django.db.models import Q
+    return rows.filter(Q(assessment__superseded__isnull=True) | Q(assessment__superseded=False))
+
+
 def verified_photo_steps(project):
     """Consecutive evidence must satisfy its project's explicit verification mode."""
     from .verification import strict, VERSION
     from .human_assisted import project_enabled
+    photos=current_evidence(project.step_photos)
     if project_enabled(project):
-        matched=set(project.step_photos.filter(assessment__basis='user_confirmed',assessment__verdict='user_confirmed',assessment__confirmation_version='human-confirmation-v1').values_list('step_index',flat=True))
+        matched=set(photos.filter(assessment__basis='user_confirmed',assessment__verdict='user_confirmed',assessment__confirmation_version='human-confirmation-v1').values_list('step_index',flat=True))
         if project.reference.get('verification_mode'):
-            matched.update(project.step_photos.filter(
+            matched.update(photos.filter(
                 status='ai_matches', assessment__verification_version=VERSION,
                 assessment__validated=True, assessment__verdict='verified',
             ).values_list('step_index', flat=True))
@@ -192,7 +235,7 @@ def verified_photo_steps(project):
             if index not in matched:break
             result.append(index)
         return result
-    evidence=project.step_photos.filter(status='ai_matches')
+    evidence=photos.filter(status='ai_matches')
     if strict(project):
         evidence=evidence.filter(assessment__verification_version=VERSION,assessment__validated=True,assessment__verdict='verified')
     matched=set(evidence.values_list('step_index',flat=True))
