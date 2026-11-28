@@ -30,4 +30,4 @@ export default function GalleryThumbnail({ onPress }: { onPress: () => void }) {
   </View>;
 }
 
-const s = StyleSheet.create({ group: { width: 90, alignItems: 'center' }, circle: { width: 54, height: 54, borderRadius: 27, overflow: 'hidden', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', backgroundColor: '#23322b' }, image: { width: '100%', height: '100%' }, permission: { color: '#c9d7ce', fontSize: 12, marginTop: 3, paddingVertical: 8, minHeight: 44 } });
+const s = StyleSheet.create({ group: { width: 90, alignItems: 'center', paddingTop: 9 }, circle: { width: 54, height: 54, borderRadius: 27, overflow: 'hidden', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', backgroundColor: '#23322b' }, image: { width: '100%', height: '100%' }, permission: { color: '#c9d7ce', fontSize: 12, marginTop: 3, paddingVertical: 8, minHeight: 44 } });

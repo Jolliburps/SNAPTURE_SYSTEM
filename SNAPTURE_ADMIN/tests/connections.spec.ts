@@ -9,6 +9,7 @@ test('web settings and Django admin share a session and keep private model permi
   await page.getByLabel('Email address', { exact: false }).fill(credentials.owner)
   await page.getByLabel('Password', { exact: false }).first().fill(credentials.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Administrator profile' }).click()
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   const connection = page.getByRole('region', { name: 'Connected system' })
   await expect(connection.getByRole('status')).toContainText('Shared database is connected.')

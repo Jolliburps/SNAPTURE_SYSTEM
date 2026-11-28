@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
+
 from PIL import Image, UnidentifiedImageError
 
 from django.conf import settings
@@ -21,6 +23,34 @@ from .models import ApiToken, Profile
 
 
 SUPPORTED_DECISIONS = set(SCOPE_LABELS)
+
+
+def _nickname_key(name):
+    normalized = name.strip().casefold()
+    return sha256(normalized.encode("utf-8")).hexdigest() if normalized else None
+
+
+def _nickname_taken(key, profile_id=None):
+    if key is None:
+        return False
+    profiles = Profile.objects.exclude(pk=profile_id) if profile_id else Profile.objects.all()
+    if profiles.filter(nickname_key=key).exists():
+        return True
+    # Existing accounts keep their names, including any legacy duplicates.
+    legacy_names = profiles.filter(nickname_key__isnull=True).exclude(display_name="")
+    return any(_nickname_key(name) == key for name in legacy_names.values_list("display_name", flat=True).iterator())
+
+
+def _nickname_conflict():
+    return JsonResponse({"detail": "Nickname already taken."}, status=409)
+
+
+@csrf_exempt
+@require_api_user
+@require_http_methods(["POST"])
+def finish_overview(request):
+    Profile.objects.filter(user=request.api_user).update(overview_pending=False)
+    return JsonResponse({"overview_pending": False})
 
 
 def _safe_prediction_values(record):
@@ -56,6 +86,7 @@ def _serialize_user(user, request=None):
         "barangay": profile.barangay,
         "profile_picture_url": request.build_absolute_uri(profile.profile_picture.url) if request and profile.profile_picture else None,
         "role": role,
+        "overview_pending": role == "regular" and profile.overview_pending,
     }
 
 
@@ -81,11 +112,16 @@ def register(request):
         return JsonResponse({"detail": "Name and barangay must be 120 characters or fewer."}, status=400)
     if User.objects.filter(username=email).exists():
         return JsonResponse({"detail": "An account with that email already exists."}, status=409)
+    nickname_key = _nickname_key(display_name)
+    if _nickname_taken(nickname_key):
+        return _nickname_conflict()
     try:
         with transaction.atomic():
             user = User.objects.create_user(username=email, email=email, password=password)
-            Profile.objects.create(user=user, display_name=display_name, barangay=barangay)
+            Profile.objects.create(user=user, display_name=display_name, nickname_key=nickname_key, barangay=barangay, overview_pending=True)
     except IntegrityError:
+        if _nickname_taken(nickname_key):
+            return _nickname_conflict()
         return JsonResponse({"detail": "Unable to create the account."}, status=409)
     request.activity_user_id = user.id
     return JsonResponse({"user": _serialize_user(user, request), "token": issue_token(user)}, status=201)
@@ -177,6 +213,7 @@ def me(request):
         if not isinstance(payload, dict):
             return JsonResponse({"detail": "Request body must be a JSON object."}, status=400)
         profile, _ = Profile.objects.get_or_create(user=request.api_user)
+        previous_name = profile.display_name
         changed = []
         for field in ("display_name", "barangay"):
             if field in payload:
@@ -187,8 +224,19 @@ def me(request):
                     return JsonResponse({"detail": "display_name cannot be empty."}, status=400)
                 setattr(profile, field, value.strip())
                 changed.append(field)
+        if "display_name" in changed and _nickname_key(profile.display_name) != _nickname_key(previous_name):
+            profile.nickname_key = _nickname_key(profile.display_name)
+            if _nickname_taken(profile.nickname_key, profile.pk):
+                return _nickname_conflict()
+            changed.append("nickname_key")
         if changed:
-            profile.save(update_fields=changed)
+            try:
+                with transaction.atomic():
+                    profile.save(update_fields=changed)
+            except IntegrityError:
+                if "nickname_key" in changed and _nickname_taken(profile.nickname_key, profile.pk):
+                    return _nickname_conflict()
+                raise
     return JsonResponse({"user": _serialize_user(request.api_user, request)})
 
 

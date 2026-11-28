@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
-import Check from 'lucide-react-native/icons/check';
 import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
 import { filterBarangays } from './barangaysData';
@@ -22,7 +21,7 @@ export default function BarangayPickerModal({ visible, selected, onSelect, onClo
         <View style={styles.search}><Search size={18} color="#708178" /><TextInput accessibilityLabel="Search barangays" value={search} onChangeText={setSearch} placeholder="Search barangays" placeholderTextColor="#708178" autoCorrect={false} autoCapitalize="none" returnKeyType="search" onSubmitEditing={Keyboard.dismiss} style={styles.input} /></View>
         <SectionList sections={sections} keyExtractor={name => name} extraData={selected} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" stickySectionHeadersEnabled contentContainerStyle={styles.list}
           renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.district}>{section.title}</Text>}
-          renderItem={({ item }) => <Pressable accessibilityRole="radio" accessibilityLabel={item} accessibilityState={{ checked: selected === item }} style={[styles.row, selected === item && styles.selected]} onPress={() => { Keyboard.dismiss(); onSelect(item); }}><Text style={styles.name}>{item}</Text>{selected === item ? <Check size={19} color="#176b45" /> : null}</Pressable>}
+          renderItem={({ item }) => <Pressable accessibilityRole="radio" accessibilityLabel={item} accessibilityState={{ checked: selected === item }} style={[styles.row, selected === item && styles.selected]} onPress={() => { Keyboard.dismiss(); onSelect(item); }}><Text style={styles.name}>{item}</Text></Pressable>}
           ListEmptyComponent={<Text accessibilityRole="alert" style={styles.empty}>No barangays found. Try another name.</Text>} />
       </View>
     </KeyboardAvoidingView>

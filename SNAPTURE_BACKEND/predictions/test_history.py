@@ -99,6 +99,7 @@ class SavedScanHistoryTests(TestCase):
         self.assertEqual(len(response['predictions']), 3)
         photos = [row for row in response['predictions'] if row['scene_id']]
         self.assertEqual({row['scene_id'] for row in photos}, {scene.pk for scene in scenes})
+        self.assertEqual([row['title'] for row in photos], ['Paper scrap', 'Paper scrap'])
         self.assertEqual([row['item_count'] for row in photos], [3, 3])
         self.assertIn(manual.pk, [row['id'] for row in response['predictions']])
         for row in photos:
@@ -106,6 +107,38 @@ class SavedScanHistoryTests(TestCase):
             self.assertEqual(len(detail['scene']['items']), 3)
         self.assertEqual(PredictionRecord.objects.count(), 7)
         self.assertEqual(self.client.get('/api/predictions/', **self.auth).json()['total_count'], 7)
+        self.assertEqual(self.client.get('/api/predictions/?count_only=1', **self.auth).json(),
+                         {'predictions': [], 'total_count': 7})
+
+    def test_history_titles_and_flags_use_saved_scan_evidence(self):
+        cases = [
+            ('paper', 'paper scrap', {'user_object_name': ' School worksheet '}, 'School worksheet', None),
+            ('hdpe_containers', 'HDPE Containers', {'object_source': 'whole_image_classifier'}, 'Thick plastic container', None),
+            ('unknown_unsupported', 'metal can', {}, 'Metal can', 'out_of_scope'),
+            ('glass', 'glass bottle or glass jar', {}, 'Glass bottle or glass jar', 'special_handling'),
+            ('unknown_unsupported', 'plastic bottle', {}, 'Plastic bottle', 'needs_review'),
+            ('unknown_unsupported', 'Unidentified object', {}, 'Unidentified item', 'needs_review'),
+            ('paper', None, {}, 'Paper', None),
+        ]
+        expected = {}
+        for index, (decision, name, metadata, title, flag) in enumerate(cases):
+            record = PredictionRecord.objects.create(
+                user=self.user, decision=decision, model_class=decision, title=decision,
+                confidence=.81, image_quality=metadata,
+            )
+            if name:
+                scene = ScanScene.objects.create(user=self.user, request_id=f'title_{index}', width=80, height=60)
+                SceneItem.objects.create(scene=scene, prediction=record, box=[.1,.1,.4,.4], name=name, score=.81)
+            expected[record.pk] = (title, flag)
+
+        response = self.client.get('/api/predictions/?grouped=1&summary=1', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        rows = response.json()['predictions']
+        entries = {row['id']: (row['title'], row['history_flag']) for row in rows}
+        self.assertEqual(entries, expected)
+        for row in rows:
+            self.assertFalse({'assessment', 'image_quality', 'recognition', 'waste_identifier'} & row.keys())
+            self.assertIn('original_image_url', row)
 
     def test_grouping_happens_before_history_page_limit(self):
         scene = ScanScene.objects.create(user=self.user, request_id='many_items', image='many.jpg', width=80, height=60, status='complete')

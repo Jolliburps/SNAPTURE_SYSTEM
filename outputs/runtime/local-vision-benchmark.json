@@ -1,0 +1,37 @@
+[
+  {
+    "case": "condition_bowl",
+    "seconds": 120.13,
+    "error": "Local vision is stopped, busy, or timed out. No cloud fallback was used."
+  },
+  {
+    "case": "step_correct_bowl",
+    "seconds": 120.05,
+    "error": "Local vision is stopped, busy, or timed out. No cloud fallback was used."
+  },
+  {
+    "case": "step_wrong_bowl",
+    "seconds": 33.19,
+    "result": {
+      "quality": {
+        "usable": false,
+        "guidance": "The image shows a coconut shell, not the required cardboard dividers. The subject is unrelated to the task."
+      },
+      "feedback": "The image depicts a coconut shell, which is not the required cardboard dividers for the project step. The subject is unrelated to the task.",
+      "criteria": [
+        {
+          "id": "step_0",
+          "status": "not_assessable",
+          "evidence": "The image shows a coconut shell, not the required cardboard dividers. The subject is unrelated to the task."
+        }
+      ],
+      "schema_version": 1,
+      "purpose": "project_step",
+      "model": "qwen3-vl:2b",
+      "provider": "ollama-local",
+      "provider_model": "qwen3-vl:2b",
+      "prompt_version": "snapture-local-visible-evidence-v1",
+      "elapsed_seconds": 33.169
+    }
+  }
+]

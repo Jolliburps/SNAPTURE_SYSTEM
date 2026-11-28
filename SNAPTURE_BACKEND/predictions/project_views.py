@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -16,6 +18,32 @@ from core.assessment import refresh
 from .models import PredictionRecord, UserProject
 
 
+@csrf_exempt
+@require_api_user
+@require_http_methods(["DELETE"])
+def delete_project(request, project_id):
+    from upcycling.models import CompletedProject
+
+    try:
+        with transaction.atomic():
+            project = UserProject.objects.select_for_update().filter(pk=project_id, user=request.api_user).first()
+            if not project:
+                return JsonResponse({'detail':'Project not found.'}, status=404)
+            completion = CompletedProject.objects.select_for_update().filter(project=project).first()
+            photos = [row.image for row in project.step_photos.all()]
+            photos.extend(row.image for row in project.final_assessments.all())
+            if completion:
+                photos.append(completion.image)
+                completion.delete()
+            project.delete()
+            for photo in photos:
+                if photo:
+                    transaction.on_commit(lambda photo=photo: photo.delete(save=False), robust=True)
+    except ProtectedError:
+        return JsonResponse({'detail':'This project is part of an organization submission and must be kept.'}, status=409)
+    return JsonResponse({'deleted': True})
+
+
 def _body(request):
     try:
         value = json.loads(request.body or "{}")
@@ -24,14 +52,36 @@ def _body(request):
     return value if isinstance(value, dict) else None
 
 
-def _serialize(project):
+def _checklist_steps(project, completion=None):
     steps = project.steps if isinstance(project.steps, list) else []
-    completed = sorted({index for index in project.completed_steps if type(index) is int and 0 <= index < len(steps)})
+    if completion:
+        return list(range(len(steps)))
+    if project.reference.get('photo_workflow') and not project.reference.get('checklist_progress'):
+        from upcycling.assessment import verified_photo_steps
+        return verified_photo_steps(project)
+    return sorted({index for index in project.completed_steps if type(index) is int and 0 <= index < len(steps)})
+
+
+def _serialize(project):
+    from upcycling.models import CompletedProject
+    completion=CompletedProject.objects.filter(project=project).first()
+    steps = project.steps if isinstance(project.steps, list) else []
+    completed = _checklist_steps(project, completion)
     count = len(completed)
     total = len(steps)
     return {
+        'photo_workflow':bool(project.reference.get('photo_workflow')),
+        'checklist_workflow':True,
+        'completion_photo_url':f'/api/upcycling/media/completion/{completion.pk}/' if completion else None,
+        'completion_id':completion.pk if completion else None,
+        'completion_title':completion.name if completion else None,
+        'completion_verification':completion.verification_status if completion else None,
+        'completed_at':(completion.completed_at if completion else project.completed_at).isoformat()
+            if completion or project.completed_at else None,
+        'community_post_id':getattr(getattr(completion, 'community_post', None), 'pk', None),
         "id": project.id,
         "source_prediction_id": project.source_prediction_id,
+        "choose_idea": bool(not project.recommendation_id and project.source_prediction_id and project.reference.get('saved_recommendations')),
         "recommendation_id": project.recommendation_id,
         "title": project.title,
         "material": project.material,
@@ -53,43 +103,23 @@ def _serialize(project):
 
 def _can_change_idea(project):
     reference = project.reference if isinstance(project.reference, dict) else {}
-    return bool(project.source_prediction_id and project.steps and not project.completed_steps
+    return bool(project.source_prediction_id and project.steps and not project.completed_steps and not project.step_photos.exists()
                 and not reference.get('_progress_started_at'))
 
 
 def _project_choices(record, allow_catalog):
     """Same material, condition and safety gates for starting or changing a task."""
-    refresh(record)
-    if record.image_quality.get('automatic_routing'):
-        from .item_actions import automatic_route
-        from .views import _serialize as serialize_prediction
-        item = getattr(record, 'scene_item', None)
-        route = automatic_route(item, serialize_prediction(record)) if item else None
-        if (not record.image_quality.get('selected_for_disposal') or not route or
-                route['action'] != 'recover' or route['confirmation_required']):
-            return []
-    choices = record.recommendation_choices
-    action = record.image_quality.get('item_action')
-    if allow_catalog and (not action or action == 'recover' and record.condition == 'Clean and dry'):
-        choices = [*choices, *record.assessment['upcycling'].get('suggested_ideas', [])]
-    if action in {'keep', 'discard'}:
-        return []
-    if action == 'recover':
-        from .item_actions import advice
-        from .views import _serialize as serialize_prediction
-        from .disposal_workflow import handling
-        item = getattr(record, 'scene_item', None)
-        prediction = serialize_prediction(record)
-        allowed = advice(item, prediction, handling(item, prediction))['projects'] if item else []
-        allowed_ids = {idea['id'] for idea in allowed}
-        choices = [choice for choice in choices if choice['id'] in allowed_ids]
-    return [choice for choice in choices if isinstance(choice, dict) and
-            isinstance(choice.get('steps'), list) and choice['steps'] and
-            all(isinstance(step, str) and step.strip() for step in choice['steps'])]
+    from upcycling.workflow import enabled
+    if enabled(record):
+        from upcycling.matching import suggestions
+        return [row for row in suggestions(record)['items'] if row['can_start']]
+    from core.recommendation_requests import requested_choices
+    return requested_choices(record)
+
 
 
 def _project_values(record, choice):
-    return {
+    values = {
         'title': str(choice.get('title', 'Project'))[:160], 'material': record.title[:160],
         'summary': str(choice.get('summary', '')),
         'materials': choice.get('materials') if isinstance(choice.get('materials'), list) else [],
@@ -99,6 +129,18 @@ def _project_values(record, choice):
             'source': 'SNAPTURE built-in upcycling idea catalog',
         },
     }
+    if choice.get('basis') == 'educational_catalog' and isinstance(choice.get('photos'), dict):
+        values['reference'] = {**values['reference'], 'photos': deepcopy(choice['photos'])}
+    from upcycling.workflow import enabled,VERSION
+    if enabled(record):
+        values['reference']={**values['reference'],'photo_workflow':True,'workflow_version':VERSION,
+                             'suitability_requirements':deepcopy(choice.get('requirements',{})),
+                             'suitability_requirements_source':choice.get('requirements_source',''),
+                             'material_label':record.decision}
+        from upcycling.human_assisted import enabled as human_enabled
+        if human_enabled(record):
+            values['reference']['assessment_mode']='human_assisted'
+    return values
 
 
 @csrf_exempt
@@ -118,6 +160,9 @@ def projects(request):
     selected = payload.get('recommendation_id', record.selected_recommendation)
     if not isinstance(selected, str) or len(selected) > 160:
         return JsonResponse({'detail':'Choose a valid upcycling task.'},status=400)
+    existing = UserProject.objects.filter(user=request.api_user, source_prediction=record, recommendation_id=selected).first()
+    if existing:
+        return JsonResponse({'project': _serialize(existing)}, status=200)
     choices = _project_choices(record, allow_catalog='recommendation_id' in payload)
     if record.image_quality.get('item_action') in {'keep','discard'}:
         return JsonResponse({'detail':'Confirm a supported material and suitable condition before starting a project.'},status=400)
@@ -223,7 +268,15 @@ def project_step(request, project_id, step_index):
         return JsonResponse({"detail": "completed must be true or false."}, status=400)
     if step_index >= len(project.steps):
         return JsonResponse({"detail": "Project step not found."}, status=404)
-    completed = {index for index in project.completed_steps if type(index) is int and 0 <= index < len(project.steps)}
+    if project.reference.get('photo_workflow') and not project.reference.get('checklist_progress') and payload.get('checklist') is not True:
+        return JsonResponse({'detail':'Use the checklist to mark this step done without a photo.'},status=409)
+    from upcycling.models import CompletedProject
+    completion = CompletedProject.objects.filter(project=project).first()
+    if completion:
+        if payload['completed']:
+            return JsonResponse({'project': _serialize(project)})
+        return JsonResponse({'detail':'This project has a saved finished photo. Its completion is kept in My Projects.'},status=409)
+    completed = set(_checklist_steps(project))
     if payload["completed"]:
         completed.add(step_index)
         project.reference = {**(project.reference or {}), '_progress_started_at':
@@ -231,7 +284,9 @@ def project_step(request, project_id, step_index):
     else:
         completed.discard(step_index)
     project.completed_steps = sorted(completed)
-    project.save(update_fields=["completed_steps", "reference", "updated_at"])
+    project.reference = {**project.reference, 'checklist_progress': True}
+    project.completed_at = (project.completed_at or timezone.now()) if project.steps and len(completed) == len(project.steps) else None
+    project.save(update_fields=["completed_steps", "completed_at", "reference", "updated_at"])
     return JsonResponse({"project": _serialize(project)})
 
 
@@ -245,17 +300,18 @@ def restart_project(request, project_id):
         return JsonResponse({'detail':'Project not found.'},status=404)
     if _serialize(project)['status'] != 'completed':
         return JsonResponse({'detail':'Only a completed project can be restarted.'},status=409)
+    from upcycling.models import CompletedProject
+    if CompletedProject.objects.filter(project=project).exists():
+        return JsonResponse({'detail':'Keep the completed photo record. Scan new material to start another project.'},status=409)
     record = PredictionRecord.objects.filter(user=request.api_user,pk=project.source_prediction_id).first()
     if record is None:
         return JsonResponse({'detail':'Assess a suitable item again before starting another project.'},status=400)
-    refresh(record)
-    choices = record.recommendation_choices
-    if project.reference.get('review_level') == 'educational':
-        choices = [*choices, *record.assessment['upcycling'].get('suggested_ideas', [])]
+    choices = _project_choices(record, allow_catalog=True)
     if not any(choice['id']==project.recommendation_id for choice in choices):
         return JsonResponse({'detail':'This project no longer matches current guidance. Assess the material again.'},status=400)
     project.completed_steps = []
-    project.reference = {**(project.reference or {}), '_progress_started_at':
+    project.completed_at = None
+    project.reference = {**(project.reference or {}), 'checklist_progress': True, '_progress_started_at':
                          (project.reference or {}).get('_progress_started_at') or timezone.now().isoformat()}
-    project.save(update_fields=['completed_steps','reference','updated_at'])
+    project.save(update_fields=['completed_steps','completed_at','reference','updated_at'])
     return JsonResponse({'project':_serialize(project)})

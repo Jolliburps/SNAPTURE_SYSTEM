@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import LoadingState from './LoadingState';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {useSnaptureDialog} from './SnaptureDialog';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import Bookmark from 'lucide-react-native/icons/bookmark';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -10,12 +12,14 @@ import X from 'lucide-react-native/icons/x';
 
 import type { UserProject } from './api';
 import ProjectGuide from './ProjectGuide';
+import {Action,PrivatePhoto,u} from './UpcyclingUI';
 import ProjectIdeaPicker from './ProjectIdeaPicker';
-import { activeProjectsSorted, type SavedEntry } from './projectData';
+import { activeProjectsSorted, isSavedRecommendationDraft, type SavedEntry } from './projectData';
+import {isPhotoLibraryIdea} from './recommendationOrder';
 
 type Props = {
   section: 'projects' | 'saved';
-  initialFilter?: 'all' | 'active' | 'completed';
+  initialFilter?: 'all' | 'active' | 'completed' | 'saved';
   projects: UserProject[];
   projectsLoading: boolean;
   projectsError: string;
@@ -28,6 +32,12 @@ type Props = {
   onRestart: (projectId: number) => Promise<UserProject>;
   onShowProjects: () => void;
   onProjectChange?: (project:UserProject,replacedId:number)=>void;
+  onRemove?: (id:number)=>Promise<void>;
+  onOpenSavedRecommendation?: (id:number)=>void;
+  initialProjectId?: number;
+  onViewCompleted?: (project:UserProject)=>void;
+  onRetry?: () => void;
+  collectionHeader?: React.ReactNode;
 };
 
 const GREEN = '#176b45';
@@ -40,13 +50,17 @@ function ProgressBar({ percent }: { percent: number }) {
 }
 
 function ProjectCard({ project, onPress }: { project: UserProject; onPress: () => void }) {
-  return <Pressable style={styles.listCard} onPress={onPress} accessibilityLabel={`Open ${project.title}`}>
-    <View style={styles.art}><FolderOpen size={27} color={GREEN} /></View>
+  const title=project.completion_title || project.title;
+  return <Pressable style={styles.listCard} accessibilityRole="button" onPress={onPress} accessibilityLabel={`Open ${title}`}>
+    <View style={project.completion_photo_url?{width:74,marginRight:10}:styles.art}>{project.completion_photo_url?<PrivatePhoto compact path={project.completion_photo_url} label={`${title}: finished output`}/>:<FolderOpen size={27} color={GREEN}/>}</View>
     <View style={styles.cardCopy}>
-      <Text style={styles.cardTitle} numberOfLines={1}>{project.title}</Text>
+      <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
       <Text style={styles.cardSub} numberOfLines={1}>{project.material}</Text>
-      <View style={styles.progressLine}><ProgressBar percent={project.progress_percent} /><Text style={styles.tiny}>{project.progress_percent}%</Text></View>
-      <Text style={styles.tiny}>{project.status === 'completed' ? 'Completed' : `${project.completed_count} of ${project.total_steps} steps done`}</Text>
+      {project.status!=='completed' && <View style={styles.progressLine}><ProgressBar percent={project.progress_percent} /></View>}
+      <Text style={styles.tiny}>{project.status === 'completed'
+        ? `Completed${project.completed_at?` · ${new Date(project.completed_at).toLocaleDateString()}`:''}`
+        : `${project.completed_count} of ${project.total_steps} ${project.total_steps===1?'step':'steps'}`}</Text>
+      {project.status==='completed' && project.completion_id?<Text style={styles.smallGreen}>{project.community_post_id?'Shared':'Private'}</Text>:null}
     </View><ChevronRight size={18} color={GREEN} />
   </Pressable>;
 }
@@ -55,24 +69,58 @@ function BlankState({ title, body }: { title: string; body: string }) {
   return <View style={styles.empty}><FolderOpen size={28} color={GREEN} /><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.muted}>{body}</Text></View>;
 }
 
-export default function ProjectPanels({ section, initialFilter = 'all', projects, projectsLoading, projectsError, saved, savedLoading, savedError, onClose, onStart, onStep, onRestart, onShowProjects, onProjectChange }: Props) {
+export default function ProjectPanels({ section, initialFilter = 'all', projects, projectsLoading, projectsError, saved, savedLoading, savedError, onClose, onStart, onStep, onRestart, onShowProjects, onProjectChange, onRemove, onOpenSavedRecommendation,initialProjectId,onViewCompleted,onRetry,collectionHeader }: Props) {
   const [detail, setDetail] = useState<SavedEntry | null>(null);
-  const [guideId, setGuideId] = useState<number | null>(null);
+  const [guideId, setGuideId] = useState<number | null>(initialProjectId ?? null);
   const [changingProject,setChangingProject]=useState<UserProject|null>(null);
   const ideaBusy=useRef(false);
   const [ideaSaving,setIdeaSaving]=useState(false);
-  const [filter, setFilter] = useState<'all' | 'active' | 'completed'>(initialFilter);
+  const showDialog=useSnaptureDialog();
+  const [filter, setFilter] = useState<'all' | 'active' | 'completed' | 'saved'>(initialFilter);
   const [search, setSearch] = useState('');
   const [materialFilter, setMaterialFilter] = useState('All');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
-  useEffect(() => { setDetail(null); setGuideId(null); setChangingProject(null); setFilter(initialFilter); setSearch(''); setMaterialFilter('All'); setActionError(''); }, [section, initialFilter]);
+  const removalLock=useRef(false);
+  const [removing,setRemoving]=useState(false);
+  const confirmRemoval=(item:UserProject)=>{
+    const completed=item.status==='completed';
+    const label=completed?'Delete project':'Abandon project';
+    showDialog(label+'?', completed
+      ?`Delete “${item.title}” and its saved photos? Its Community Feed post will also be removed if shared.`
+      :`Remove “${item.title}” and its saved progress photos? You can start the idea again later.`,[
+      {text:'Cancel',style:'cancel'},
+      {text:label,style:'destructive',onPress:async()=>{
+        if(removalLock.current || !onRemove)return;
+        removalLock.current=true;
+        setRemoving(true);
+        setActionError('');
+        try{await onRemove(item.id);setGuideId(null);}
+        catch(error){setActionError(error instanceof Error?error.message:'Could not remove the project.');}
+        finally{removalLock.current=false;setRemoving(false);}
+      }},
+    ]);
+  };
+  useEffect(() => { setDetail(null); setGuideId(initialProjectId ?? null); setChangingProject(null); setFilter(initialFilter); setSearch(''); setMaterialFilter('All'); setActionError(''); }, [section, initialFilter, initialProjectId]);
 
   const active = useMemo(() => activeProjectsSorted(projects), [projects]);
   const completed = useMemo(() => projects.filter((project) => project.status === 'completed').slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at)), [projects]);
   const shown = filter === 'active' ? active : filter === 'completed' ? completed : [...active, ...completed];
-  const materials = useMemo(() => ['All', ...Array.from(new Set(saved.map((entry) => entry.record.title)))], [saved]);
-  const visibleSaved = saved.filter((entry) =>
+  const savedScans = useMemo(() => onOpenSavedRecommendation
+    ? projects.filter(isSavedRecommendationDraft).sort((a,b)=>b.updated_at.localeCompare(a.updated_at))
+    : [], [projects,onOpenSavedRecommendation]);
+  const savedPhotoIdeas = useMemo(() => saved.filter(({idea}) => idea && isPhotoLibraryIdea(idea)), [saved]);
+  const materials = useMemo(() => ['All', ...Array.from(new Set([...savedPhotoIdeas.map((entry) => entry.record.title), ...savedScans.map(project=>project.material)]))], [savedPhotoIdeas,savedScans]);
+  const visibleScans = savedScans.filter(project =>
+    (materialFilter === 'All' || project.material === materialFilter)
+    && `${project.title} ${project.material}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const draftCard=(project:typeof savedScans[number])=><Pressable key={`scan-${project.id}`} accessibilityRole="button" style={styles.listCard} onPress={()=>onOpenSavedRecommendation?.(project.source_prediction_id)}>
+    <View style={styles.art}><Bookmark size={24} color={GREEN}/></View>
+    <View style={styles.cardCopy}><Text style={styles.cardTitle}>{project.title}</Text><Text style={styles.cardSub}>View saved recommendations</Text></View>
+    <ChevronRight size={18} color={GREEN}/>
+  </Pressable>;
+  const visibleSaved = savedPhotoIdeas.filter((entry) =>
     (materialFilter === 'All' || entry.record.title === materialFilter)
     && `${entry.idea?.title || ''} ${entry.record.title}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -99,19 +147,44 @@ export default function ProjectPanels({ section, initialFilter = 'all', projects
   };
 
 
-  const title = changingProject?'Upcycling ideas':project ? 'Step-by-Step Guide' : detail ? 'Saved idea' : section === 'projects' ? filter==='completed'?'Projects completed':'My projects' : 'Saved ideas';
-  return <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={back}>
-    <View style={styles.scrim}>
-      <View style={styles.scrimTouch} />
-      <View style={[styles.sheet,(project || changingProject) && styles.flowSheet]}>
+  const title = changingProject?'Upcycling ideas':project ? 'Step-by-Step Guide' : detail ? 'Saved idea' : section === 'projects' ? filter==='completed'?'Projects completed':'My projects' : 'My projects';
+  const inPage=section==='projects' && collectionHeader!==undefined;
+  const viewingDetails=!!(changingProject || project || detail);
+  const collection=<ScrollView style={inPage?styles.flowViewport:undefined} contentContainerStyle={[styles.body,inPage && styles.collectionPage]} showsVerticalScrollIndicator={false}>
+    {collectionHeader}
+    {inPage && <Text accessibilityRole="header" style={u.title}>Projects</Text>}
+    <View style={[styles.filters,styles.projectFilters]}>{(['all','active','completed','saved'] as const).map((value) => {
+      const label=value === 'active' ? 'In Progress' : value === 'all' ? 'All' : value === 'saved' ? 'Saved ideas' : 'Completed';
+      return <Pressable key={value} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:filter===value}}
+        style={[styles.filterChip, styles.projectFilterChip, filter === value && styles.filterSelected]} onPress={() => setFilter(value)}>
+        <Text style={[styles.filterText, styles.projectFilterText, filter === value && styles.filterTextSelected]}>{label}</Text>
+      </Pressable>;
+    })}</View>
+    {filter==='saved'?<>
+      <Text style={styles.muted}>Recommendations you saved after scanning.</Text>
+      <View style={styles.search}><Search size={18} color={MUTED} /><TextInput value={search} onChangeText={setSearch} placeholder="Search saved ideas" placeholderTextColor={MUTED} style={styles.searchInput} /></View>
+      <ScrollView horizontal style={styles.materialFilterScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{materials.map((value) => <Pressable key={value} style={[styles.filterChip, materialFilter === value && styles.filterSelected]} onPress={() => setMaterialFilter(value)}><Text style={[styles.filterText, materialFilter === value && styles.filterTextSelected]}>{value}</Text></Pressable>)}</ScrollView>
+      {savedError ? <><Text accessibilityRole="alert" style={styles.error}>{savedError}</Text>{onRetry && <Action title="Try again" onPress={onRetry}/>}</> : null}
+      {visibleScans.map(draftCard)}
+      {visibleSaved.map((entry) => <Pressable key={entry.record.id} style={styles.listCard} onPress={() => setDetail(entry)}><View style={styles.art}><Bookmark size={24} color={GREEN} /></View><View style={styles.cardCopy}><Text style={styles.cardTitle} numberOfLines={1}>{entry.idea?.title || 'Saved recommendation'}</Text><Text style={styles.cardSub} numberOfLines={1}>From {entry.record.title}</Text><Text style={styles.smallGreen}>{projects.some((item) => item.source_prediction_id === entry.record.id && item.recommendation_id === entry.record.selected_recommendation) ? 'Started' : 'Saved for later'}</Text></View><ChevronRight size={18} color={GREEN} /></Pressable>)}
+      {!visibleSaved.length && !visibleScans.length ? (savedLoading || projectsLoading ? <LoadingState label="Loading saved ideas…" fill={inPage}/> : <BlankState title="No saved projects yet" body={savedError || projectsError ? 'Reconnect to load saved recommendations.' : 'Save recommendations after scanning to find them here.'} />) : null}
+    </>:<>
+      {projectsError ? <><Text accessibilityRole="alert" style={styles.error}>{projectsError}</Text>{onRetry && <Action title="Try again" onPress={onRetry}/>}</> : null}
+      {actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
+      {shown.map((item) => <ProjectCard key={item.id} project={item} onPress={() => openGuide(item)} />)}
+      {filter!=='completed'?savedScans.map(draftCard):null}
+      {!projectsError && !shown.length && (filter==='completed' || !savedScans.length)?(projectsLoading ? <LoadingState label="Loading projects…" fill={inPage}/> : <BlankState title={filter === 'completed' ? 'No completed projects yet.' : 'No projects in progress yet.'} body="Scan a material to start your first project." />):null}
+    </>}
+  </ScrollView>;
+  const content=<>
         <View style={styles.handle} />
         <View style={styles.header}>
           {project || detail || changingProject ? <Pressable onPress={back} disabled={ideaSaving} accessibilityLabel="Back" hitSlop={10}><ArrowLeft size={22} color={TEXT} /></Pressable> : <View style={styles.headerSpace} />}
           <Text style={styles.title}>{title}</Text>
-          <Pressable onPress={()=>{if(!ideaBusy.current)onClose();}} disabled={ideaSaving} accessibilityLabel="Close" hitSlop={10}><X size={22} color={TEXT} /></Pressable>
+          <Pressable onPress={()=>{if(!ideaBusy.current){if(inPage)back();else onClose();}}} disabled={ideaSaving} accessibilityLabel="Close" hitSlop={10}><X size={22} color={TEXT} /></Pressable>
         </View>
 
-        {changingProject?<ScrollView testID="project-panel-ideas-scroll" style={styles.flowViewport} contentContainerStyle={[styles.body,styles.flowContent]} showsVerticalScrollIndicator><ProjectIdeaPicker project={changingProject} onCancel={back} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChanged={updated=>{onProjectChange?.(updated,changingProject.id);setChangingProject(null);setGuideId(updated.id);}}/></ScrollView>:project ? <ProjectGuide directCompletion key={project.id} project={project} onStep={onStep} onRestart={onRestart} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChangeIdea={onProjectChange?value=>{setChangingProject(value);setGuideId(null);}:undefined} onDone={() => { setGuideId(null); setDetail(null); setFilter('completed'); if (section !== 'projects') onShowProjects(); }} /> : detail ? <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {changingProject?<ScrollView testID="project-panel-ideas-scroll" style={styles.flowViewport} contentContainerStyle={[styles.body,styles.flowContent]} showsVerticalScrollIndicator><ProjectIdeaPicker project={changingProject} onCancel={back} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChanged={updated=>{onProjectChange?.(updated,changingProject.id);setChangingProject(null);setGuideId(updated.id);}}/></ScrollView>:project ? <ProjectGuide directCompletion onViewCompleted={onViewCompleted} key={project.id} project={project} renderFooter={onRemove?(guideBusy)=><View>{actionError?<Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>:null}<Action title={project.status==='completed'?'Delete project':'Abandon project'} variant="danger" disabled={guideBusy || removing} onPress={()=>confirmRemoval(project)}/></View>:undefined} onPhotoChange={updated=>onProjectChange?.(updated,updated.id)} onStep={onStep} onRestart={onRestart} onBusyChange={value=>{ideaBusy.current=value;setIdeaSaving(value);}} onChangeIdea={onProjectChange?value=>{setChangingProject(value);setGuideId(null);}:undefined} onDone={() => { setGuideId(null); setDetail(null); setFilter(project.status==='completed'?'completed':'active'); if (section !== 'projects' && project.status==='completed') onShowProjects(); }} /> : detail ? <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.detailArtwork}><Lightbulb size={45} color={GREEN} /></View>
           <Text style={styles.detailTitle}>{detail.idea?.title || 'Saved recommendation'}</Text>
           <Text style={styles.smallGreen}>From {detail.record.title}</Text>
@@ -120,21 +193,18 @@ export default function ProjectPanels({ section, initialFilter = 'all', projects
           {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
           {detail.idea?.steps.length ? <Pressable style={styles.primaryButton} onPress={started ? () => { openGuide(started); setDetail(null); } : start} disabled={busy}><Text style={styles.primaryText}>{busy ? 'Starting…' : started ? 'Continue project' : 'Start project'}</Text><ChevronRight size={18} color="#fff" /></Pressable> : null}
           <Text style={styles.footnote}>A saved idea enters My Projects only when you start it.</Text>
-        </ScrollView> : section === 'projects' ? <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          <Text style={styles.muted}>Track projects you have started.</Text>
-          <View style={styles.filters}>{(['all', 'active', 'completed'] as const).map((value) => <Pressable key={value} style={[styles.filterChip, filter === value && styles.filterSelected]} onPress={() => setFilter(value)}><Text style={[styles.filterText, filter === value && styles.filterTextSelected]}>{value === 'active' ? 'In progress' : value === 'all' ? 'All' : 'Completed'}</Text></Pressable>)}</View>
-          {projectsError ? <Text style={styles.error}>{projectsError}</Text> : null}
-          {shown.length ? shown.map((item) => <ProjectCard key={item.id} project={item} onPress={() => openGuide(item)} />) : <BlankState title={projectsLoading ? 'Loading projects…' : filter === 'completed' ? 'No completed projects yet' : 'No active projects yet'} body={projectsError ? 'Reconnect to load your projects.' : 'Start a saved idea to track its steps here.'} />}
-        </ScrollView> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        </ScrollView> : section === 'projects' ? collection : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Text style={styles.muted}>Recommendations you selected after scanning. A separate favorite toggle is not available yet.</Text>
           <View style={styles.search}><Search size={18} color={MUTED} /><TextInput value={search} onChangeText={setSearch} placeholder="Search saved ideas" placeholderTextColor={MUTED} style={styles.searchInput} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{materials.map((value) => <Pressable key={value} style={[styles.filterChip, materialFilter === value && styles.filterSelected]} onPress={() => setMaterialFilter(value)}><Text style={[styles.filterText, materialFilter === value && styles.filterTextSelected]}>{value}</Text></Pressable>)}</ScrollView>
           {savedError ? <Text style={styles.error}>{savedError}</Text> : null}
-          {visibleSaved.length ? visibleSaved.map((entry) => <Pressable key={entry.record.id} style={styles.listCard} onPress={() => setDetail(entry)}><View style={styles.art}><Bookmark size={24} color={GREEN} /></View><View style={styles.cardCopy}><Text style={styles.cardTitle} numberOfLines={1}>{entry.idea?.title || 'Saved recommendation'}</Text><Text style={styles.cardSub} numberOfLines={1}>From {entry.record.title}</Text><Text style={styles.smallGreen}>{projects.some((item) => item.source_prediction_id === entry.record.id && item.recommendation_id === entry.record.selected_recommendation) ? 'Started' : 'Saved for later'}</Text></View><ChevronRight size={18} color={GREEN} /></Pressable>) : <BlankState title={savedLoading ? 'Loading saved ideas…' : search || materialFilter !== 'All' ? 'No matching ideas' : 'No saved projects yet'} body={savedError ? 'Reconnect to load selected recommendations.' : 'Select a recommendation after scanning to save it here.'} />}
+          {visibleSaved.length ? visibleSaved.map((entry) => <Pressable key={entry.record.id} style={styles.listCard} onPress={() => setDetail(entry)}><View style={styles.art}><Bookmark size={24} color={GREEN} /></View><View style={styles.cardCopy}><Text style={styles.cardTitle} numberOfLines={1}>{entry.idea?.title || 'Saved recommendation'}</Text><Text style={styles.cardSub} numberOfLines={1}>From {entry.record.title}</Text><Text style={styles.smallGreen}>{projects.some((item) => item.source_prediction_id === entry.record.id && item.recommendation_id === entry.record.selected_recommendation) ? 'Started' : 'Saved for later'}</Text></View><ChevronRight size={18} color={GREEN} /></Pressable>) : savedLoading ? <LoadingState label="Loading saved ideas…"/> : <BlankState title={search || materialFilter !== 'All' ? 'No matching ideas' : 'No saved projects yet'} body={savedError ? 'Reconnect to load selected recommendations.' : 'Select a recommendation after scanning to save it here.'} />}
         </ScrollView>}
-      </View>
-    </View>
+  </>;
+  const sheet=<Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={back}>
+    <View style={styles.scrim}><View style={styles.scrimTouch}/><View style={[styles.sheet,(project || changingProject) && styles.flowSheet]}>{content}</View></View>
   </Modal>;
+  return inPage?<>{collection}{viewingDetails && sheet}</>:sheet;
 }
 
 const styles = StyleSheet.create({
@@ -147,8 +217,13 @@ const styles = StyleSheet.create({
   headerSpace: { width: 22 },
   title: { flex: 1, color: TEXT, fontWeight: '900', fontSize: 19 },
   body: { paddingHorizontal: 20, paddingBottom: 35 },
+  collectionPage:{flexGrow:1,paddingTop:10,paddingBottom:116},
+  materialFilterScroll:{flexGrow:0},
   muted: { color: MUTED, fontSize: 12, lineHeight: 18 },
   filters: { flexDirection: 'row', gap: 8, paddingVertical: 16, paddingRight: 15 },
+  projectFilters: { flexWrap: 'wrap', gap: 6, paddingRight: 0 },
+  projectFilterChip: { minHeight: 40, paddingHorizontal: 11 },
+  projectFilterText: { fontSize: 12 },
   filterChip: { borderRadius: 20, backgroundColor: '#f3f6f3', minHeight: 34, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   filterSelected: { backgroundColor: GREEN },
   filterText: { color: TEXT, fontSize: 11, fontWeight: '700' },

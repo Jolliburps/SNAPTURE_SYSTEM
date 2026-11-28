@@ -4,9 +4,9 @@ import { loginUser, registerUser } from '../src/api';
 const previousFetch=globalThis.fetch;
 afterEach(async()=>{globalThis.fetch=previousFetch;jest.useRealTimers();await AsyncStorage.clear();});
 
-test.each([loginUser,registerUser])('auth network failures show USB/backend guidance without retries or saved credentials',async operation=>{
+test.each([loginUser,registerUser])('auth network failures show wireless debugging guidance without retries or saved credentials',async operation=>{
   globalThis.fetch=jest.fn().mockRejectedValue(new TypeError('Network request failed'));
-  await expect(operation('test@example.com','test-password')).rejects.toThrow('Cannot connect to the SNAPTURE server. Keep the USB cable connected');
+  await expect(operation('test@example.com','test-password')).rejects.toThrow('Keep your phone and PC on the same network, enable Wireless debugging');
   expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   expect(await AsyncStorage.getItem('snapture_api_token')).toBeNull();
 });

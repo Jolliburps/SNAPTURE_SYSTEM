@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type SceneItem } from './api';
-import { sceneItemTitle } from './detectionPresentation';
+import { sceneItemTitle, isUpcyclingMaterial } from './detectionPresentation';
 
 /** Select a material result to check its details. */
 export default function DisposalObjectRow({item,number,color,checked,onToggle,onDetails,condition,onCondition}:{
@@ -10,7 +10,7 @@ export default function DisposalObjectRow({item,number,color,checked,onToggle,on
   condition?:string;onCondition?:(condition:string)=>void;
 }) {
   const itemTitle=sceneItemTitle(item);
-  const supported=itemTitle!=='Unsupported';
+  const supported=isUpcyclingMaterial(item.prediction);
   const materialStatus=item.prediction.assessment?.material.status;
   return <View style={[s.card,checked && s.chosen]}>
     <Pressable accessibilityRole="checkbox" accessibilityLabel={`Select item ${number}: ${itemTitle}`} accessibilityState={{checked}} onPress={onToggle} style={s.row}>

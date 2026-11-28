@@ -74,6 +74,7 @@ class UserProject(models.Model):
     safety_note = models.TextField(blank=True)
     reference = models.JSONField(default=dict, blank=True, help_text='Source and review snapshot captured when this project is started.')
     completed_steps = models.JSONField(default=list)
+    completed_at = models.DateTimeField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

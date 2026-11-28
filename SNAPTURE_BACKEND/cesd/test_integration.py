@@ -1,12 +1,14 @@
 """Exercise all three interfaces against one isolated test database."""
 import json
 import tempfile
+from io import BytesIO
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from accounts.models import Profile
 from core.auth import issue_token
@@ -74,14 +76,33 @@ class SharedIntegrationTests(TestCase):
 
     def test_web_content_is_editable_in_django_and_announcements_reach_home(self):
         data = {'title': 'Shared announcement', 'category': 'Collection', 'description': 'Collection notice.', 'status': 'Draft'}
-        response = self.client.post('/api/cesd/announcements/', data)
+        image = BytesIO()
+        Image.new('RGB', (8, 8), 'green').save(image, format='PNG')
+        response = self.client.post('/api/cesd/announcements/', {
+            **data, 'attachment': SimpleUploadedFile('announcement.png', image.getvalue(), 'image/png'),
+        })
         self.assertEqual(response.status_code, 201)
         row_id = response.json()['record']['id']
-        self.assertEqual(Client().get('/api/announcements/').json()['entries'], [])
+        file_url = response.json()['record']['file_url']
+        resident = Client()
+        self.assertEqual(resident.get('/api/announcements/').json()['entries'], [])
+        self.assertEqual(resident.get(file_url).status_code, 404)
+        staff_photo = self.client.get(file_url)
+        self.assertEqual(staff_photo.status_code, 200)
+        staff_photo.close()
         self.assertEqual(self.client.post(self.admin_url(Announcement, 'change', row_id), {**data, 'status': 'Published'}).status_code, 302)
-        mobile = Client().get('/api/announcements/').json()['entries']
+        mobile = resident.get('/api/announcements/').json()['entries']
         self.assertEqual(mobile[0]['id'], str(row_id))
+        photo = resident.get(mobile[0]['imageUrl'])
+        self.assertEqual(photo.status_code, 200)
+        self.assertEqual(photo['Content-Type'], 'image/png')
+        self.assertEqual(b''.join(photo.streaming_content), image.getvalue())
         self.assertEqual(self.client.get('/api/cesd/announcements/').json()['results'][0]['status'], 'Published')
+        self.assertEqual(self.client.post(f'/api/cesd/announcements/{row_id}/', {
+            **data, 'status': 'Published', 'attachment-clear': 'on',
+        }).status_code, 200)
+        self.assertIsNone(resident.get('/api/announcements/').json()['entries'][0]['imageUrl'])
+        self.assertEqual(resident.get(file_url).status_code, 404)
 
     def test_schedule_validation_barangay_filter_and_cancellation_are_shared(self):
         data = {'waste_type': 'Recyclable', 'barangay': 'Molino 1', 'collection_date': '2026-10-26',

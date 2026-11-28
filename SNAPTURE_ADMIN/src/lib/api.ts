@@ -29,12 +29,16 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export function message(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong. Please try again.' }
 export interface StaffUser { id: number; name: string; email: string; department: string; access: 'owner' | 'staff'; status: 'Active' | 'Deactivated'; setup_pending: boolean }
-export type Resource = 'policies' | 'materials' | 'schedules' | 'announcements'
+export type Resource = 'policies' | 'materials' | 'schedules' | 'announcements' | 'events' | 'recognitions'
 export interface SavedRecord {
   id: number; title?: string; category?: string; description?: string; content?: string; effective_date?: string
   material_type?: string; file_url?: string | null; waste_type?: string; barangay?: string; collection_date?: string
   start_time?: string; end_time?: string; notes?: string; day?: string
   status: string; updated_by: string; created_at: string; updated_at: string; type?: Resource
+  published_at?: string | null; group?: string; format?: string; legacy_file?: boolean; collection?: string
+  event_date?: string; event_time?: string | null; location?: string; participation_instructions?: string
+  event_id?: number; event_name?: string; creator?: string; recognition_date?: string; completion_id?: number | null
+  image_url?: string | null; instructions?: string[]
 }
 export interface Page<T> { results: T[]; count: number; pages: number; page: number }
 export interface Metadata { barangays: string[]; categories: { policies: string[]; materials: string[]; announcements: string[] } }

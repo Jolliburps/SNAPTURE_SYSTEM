@@ -75,6 +75,18 @@ test('a failed save stays on the current step and permits retry', async () => {
   expect(button('Mark as done')?.props.disabled).toBe(false);
 });
 
+test('shows loading during a step save and removes it after advancing',async()=>{
+  let resolveStep!: (project:UserProject)=>void;
+  const onStep=()=>new Promise<UserProject>(resolve=>{resolveStep=resolve;});
+  await Renderer.act(async()=>{tree=Renderer.create(<ProjectGuide project={base} onStep={onStep} onRestart={jest.fn()} onDone={jest.fn()}/>);});
+  await press('Mark as done');
+  expect(tree.root.findAllByProps({children:'Saving step…'}).length).toBeGreaterThan(0);
+  await Renderer.act(async()=>{resolveStep({...base,completed_steps:[0],completed_count:1});});
+  await advance();
+  expect(tree.root.findAllByProps({children:'Saving step…'})).toHaveLength(0);
+  expect(headings()).toContain('Step 2 of 3');
+});
+
 test('review navigation cancels a pending auto-advance', async () => {
   await Renderer.act(async () => { tree = Renderer.create(<Harness />); });
   await press('Mark as done'); await press('Review step 1'); await advance();

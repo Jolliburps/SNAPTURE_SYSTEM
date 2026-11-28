@@ -9,8 +9,9 @@ CONTEXT_NAMES = detector.HUMAN_NAMES | {'dog', 'cat', 'animal'}
 
 
 class FrameReviewRequired(ValueError):
-    def __init__(self, code, message):
+    def __init__(self, code, message, regions=()):
         self.code = code
+        self.regions = regions
         super().__init__(message)
 
 
@@ -32,7 +33,15 @@ def supported_query(row):
     return row.get('material') in SCOPE_LABELS or row['name'] in PLASTIC_PROMPTS
 
 
-def select_region(rows, truncated=False, faces_present=False):
+def focused_belonging(row):
+    """A recognizable background-class object can itself be the scan target."""
+    x1, y1, x2, y2 = row['box']
+    return (row['name'] in detector.BACKGROUND_NAMES and row['score'] >= .45
+            and .25 <= (x1+x2)/2 <= .75 and .25 <= (y1+y2)/2 <= .75
+            and area(row['box']) >= .08 and not detector.conflicting_query(row))
+
+
+def select_region(rows, truncated=False, faces_present=False, *, allow_unidentified=False):
     """Geometric rules are provisional and recorded for subsequent evaluation."""
     if truncated:
         raise FrameReviewRequired('uncertain_single_item', 'Move closer to one item and keep it inside the border.')
@@ -41,7 +50,7 @@ def select_region(rows, truncated=False, faces_present=False):
     # demote a held sheet or fabric item.
     targets_only = detector.presentation([row for row in rows if row['name'] not in CONTEXT_NAMES])
     candidates = [row for row in targets_only if row['name'] not in CONTEXT_NAMES
-                  and row['name'] != 'unfamiliar discarded object'
+                  and (allow_unidentified or row['name'] != 'unfamiliar discarded object')
                   and row.get('detection_status') != 'duplicate'
                   and row['score'] >= detector.DISPLAY_THRESHOLD]
     # Cluster against a fixed representative so chains of touching boxes cannot
@@ -57,7 +66,7 @@ def select_region(rows, truncated=False, faces_present=False):
     # An identifiable foreground target can sit over a keyboard or monitor.
     # Only ignore a containing background region when the target is smaller
     # and near the guide center. Two separate substantial items still reject.
-    targets = [group for group in groups if any(supported_query(row) for row in group)]
+    targets = [group for group in groups if group[0]['name'] not in detector.BACKGROUND_NAMES]
     if len(targets) == 1:
         target = targets[0][0]
         x1, y1, x2, y2 = target['box']
@@ -76,16 +85,22 @@ def select_region(rows, truncated=False, faces_present=False):
             proposal = group[0]
             x1, y1, x2, y2 = proposal['box']
             distance = abs((x1+x2)/2-.5) + abs((y1+y2)/2-.5)
-            return area(proposal['box']) * max(.25, 1-distance) * proposal['score']
+            return area(proposal['box']) * max(.1, 1-distance) ** 2 * proposal['score']
         ranked = sorted(groups, key=prominence, reverse=True)
         target = ranked[0][0]
-        if (supported_query(target) and area(target['box']) >= .2 and
+        x1, y1, x2, y2 = target['box']
+        if ((target['name'] not in detector.BACKGROUND_NAMES or focused_belonging(target)) and
+                .25 <= (x1+x2)/2 <= .75 and .25 <= (y1+y2)/2 <= .75 and
+                area(target['box']) >= .12 and
+                not any(detector.iou(target['box'], group[0]['box']) > .1
+                        and area(group[0]['box']) >= .8 * area(target['box']) for group in ranked[1:]) and
                 prominence(ranked[0]) >= 1.8 * prominence(ranked[1])):
             groups = [ranked[0]]
     if len(groups) > 1:
-        raise FrameReviewRequired('multiple_items_in_frame', 'More than one separate item was found. Move closer to the item you want to scan.')
+        regions = [group[0] for group in groups if group[0]['detection_status'] == 'accepted']
+        raise FrameReviewRequired('multiple_items_in_frame', 'More than one separate item was found. Move closer to the item you want to scan.', regions)
     if not groups:
-        weak_targets = [row for row in targets_only if supported_query(row)
+        weak_targets = [row for row in targets_only if (supported_query(row) or row['name'] in detector.MIRROR_QUERIES)
                         and row['score'] >= detector.MIN_PROPOSAL_SCORE]
         if weak_targets:
             selected = dict(max(weak_targets, key=lambda row: row['score']))
@@ -98,6 +113,11 @@ def select_region(rows, truncated=False, faces_present=False):
 
     group = groups[0]
     selected = dict(group[0])
+    if focused_belonging(selected) or (
+        allow_unidentified and selected['name'] == 'unfamiliar discarded object'
+        and len(group) == 1 and not detector.conflicting_query(selected)
+    ):
+        selected.update(detection_status='accepted', detection_reason='')
     # Same-region disagreements require a material check, not a second box.
     if len(group) > 1:
         selected['alternatives'] = [
@@ -110,10 +130,10 @@ def select_region(rows, truncated=False, faces_present=False):
     return selected
 
 
-def crop_bounds(image, row):
+def crop_bounds(image, row, padding=.04):
     """Use one padded object crop for classification and its stored preview."""
     x1, y1, x2, y2 = row['box']
-    pad_x, pad_y = (x2 - x1) * .04, (y2 - y1) * .04
+    pad_x, pad_y = (x2 - x1) * padding, (y2 - y1) * padding
     return (max(0, int((x1 - pad_x) * image.width)),
             max(0, int((y1 - pad_y) * image.height)),
             min(image.width, round((x2 + pad_x) * image.width)),

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "model": "candidates/snapture-7class-candidate-20261006/snapture_7class_candidate_unverified.keras",
-  "labels": "candidates/snapture-7class-candidate-20261006/labels.json",
-  "config": "candidates/snapture-7class-candidate-20261006/model_config.json",
-  "usage": "Experimental local camera testing only; dataset labels and field performance still need review."
+  "model": "candidates/scanyourtrash-20261126/material_weights.json",
+  "labels": "candidates/scanyourtrash-20261126/labels.json",
+  "config": "candidates/scanyourtrash-20261126/model_config.json",
+  "usage": "ScanYourTrash-augmented classifier with a 70% confidence floor. Candidate labels and field performance still need review."
 }

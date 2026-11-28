@@ -1,0 +1,38 @@
+# SNAPTURE | PowerShell
+# Run each numbered block in a separate terminal.
+
+# 1. Backend
+Set-Location 'C:\Users\Jude\Desktop\SNAPTURE_SYSTEM-NewFEATURES'
+& .\SNAPTURE_ML\.venv\Scripts\python.exe .\SNAPTURE_BACKEND\manage.py runserver 0.0.0.0:8000
+
+# 2. Metro
+Set-Location 'C:\Users\Jude\Desktop\SNAPTURE_SYSTEM-NewFEATURES\SNAPTURE_ANDROID'
+if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+    $env:Path = "$(Resolve-Path '..\.tools\node-setup-v22.23.5\node-v22.23.5-win-x64');$env:Path"
+}
+npm.cmd start
+
+# 3. Open SNAPTURE over Wi-Fi (run either 3A or 3B)
+# 3A. Wireless debugging is already connected
+Set-Location 'C:\Users\Jude\Desktop\SNAPTURE_SYSTEM-NewFEATURES'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\SNAPTURE_ANDROID\reconnect_phone.ps1 -DebugBuild -PackageName com.snapture_android
+
+# 3B. Reconnect using the phone's current wireless debugging address
+Set-Location 'C:\Users\Jude\Desktop\SNAPTURE_SYSTEM-NewFEATURES'
+$phoneAddress = Read-Host 'Enter IP address and port from the main Wireless debugging screen'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\SNAPTURE_ANDROID\reconnect_phone.ps1 -DebugBuild -Serial $phoneAddress -PackageName com.snapture_android
+
+# 4. Web admin (optional)
+Set-Location 'C:\Users\Jude\Desktop\SNAPTURE_SYSTEM-NewFEATURES\SNAPTURE_ADMIN'
+if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+    $env:Path = "$(Resolve-Path '..\.tools\node-setup-v22.23.5\node-v22.23.5-win-x64');$env:Path"
+}
+Remove-Item Env:SNAPTURE_API_PROXY -ErrorAction SilentlyContinue
+npm.cmd run dev -- --strictPort
+# http://127.0.0.1:5173
+
+ADMIN ACC:
+Username: snaptureadmin2026@gmail.com
+Password: snapturengmgamalalakasnatagabacoor2026
+
+# Setup and troubleshooting: RUNBOOK.md

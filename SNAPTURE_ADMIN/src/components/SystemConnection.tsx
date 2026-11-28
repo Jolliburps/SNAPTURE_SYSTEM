@@ -7,7 +7,6 @@ interface ConnectionStatus {
   database: { connected: boolean; engine: string }
   django_admin_url: string | null
   content: Record<string, { published: number; draft: number }>
-  schedules: number
   mobile_activity: MobileActivity
   sync: string
   privacy: string
@@ -35,7 +34,7 @@ export default function SystemConnection() {
     {status && <>
       <p className={status.database.connected ? 'notice' : 'notice notice--error'} role="status">{status.database.connected ? 'Shared database is connected.' : 'Database connection unavailable.'} Last checked: {prettyTimestamp(status.checked_at)}</p>
       <div className="form-grid">{Object.entries(status.content).map(([kind, count]) => <p key={kind}><strong>{kind.charAt(0).toUpperCase() + kind.slice(1)}</strong><br />{count.published} published · {count.draft} draft</p>)}</div>
-      <p>{status.schedules} collection schedules · {status.mobile_activity.scans} saved user scans · {status.mobile_activity.projects_started} user projects</p>
+      <p>{status.mobile_activity.scans} saved user scans · {status.mobile_activity.projects_started} user projects</p>
       <p className="muted">{status.sync}</p><p className="muted">{status.privacy}</p>
       {status.django_admin_url && <p><a className="text-link" href={status.django_admin_url} target="_blank" rel="noopener noreferrer">Open Django administration ↗</a><br /><small>Your existing permissions apply. Manage staff accounts in Staff Access; recommendation-rule review requires separate permission.</small></p>}
     </>}

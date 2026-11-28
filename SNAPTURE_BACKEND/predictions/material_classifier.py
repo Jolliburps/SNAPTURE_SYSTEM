@@ -1,5 +1,6 @@
 """Material evidence from the selected dataset-trained checkpoint, not OWL queries."""
 from io import BytesIO
+from PIL import ImageOps
 
 from core.materials import SCOPE_LABELS
 from core.ml_service import predict_image
@@ -9,7 +10,7 @@ PREPROCESSING = {'version':'rgb-bilinear-v1', 'orientation':'EXIF corrected',
                  'resize':'model input size, bilinear', 'normalization':'embedded in saved model'}
 
 
-PLASTIC_PROMPTS = {'plastic bottle', 'plastic jug or container'}
+PLASTIC_PROMPTS = {'plastic bottle', 'plastic jug or container', 'plastic detergent bottle'}
 PLASTIC_MATERIALS = {'pete_bottles', 'hdpe_containers'}
 
 
@@ -30,7 +31,9 @@ def high_confidence_material(row, material):
 
 def classify_material(image):
     encoded = BytesIO()
-    image.convert('RGB').save(encoded, format='PNG')
+    # Correct orientation before encoding: PNG conversion otherwise discards
+    # the camera EXIF tag before the model gets a chance to apply it.
+    ImageOps.exif_transpose(image).convert('RGB').save(encoded, format='PNG')
     result = predict_image(encoded.getvalue())
     decision = result['decision'] if result['decision'] in SCOPE_LABELS else 'unknown_unsupported'
     return {
@@ -72,14 +75,21 @@ def recognition_result(record):
     This is presentation of this record's evidence only, never a new prediction
     or an override of the classifier threshold or stored assessment.
     """
-    if record.decision in SCOPE_LABELS:
-        return {'status':'supported', 'suggested_label':None, 'reason':''}
     evidence = (record.image_quality or {}).get('material_prediction') or {}
     status = evidence.get('status')
+    scope = ((getattr(record, 'answers', None) or {}).get('suitability_facts') or {}).get('material_scope_report') or {}
+    if scope.get('value') == 'out_of_scope':
+        return {'status':'unsupported', 'suggested_label':None,
+                'reason':'You reported an item outside the seven supported categories.'}
     if status == 'not_applicable':
         return {'status':'unsupported', 'suggested_label':None,
                 'reason':'This item is outside the seven supported categories.'}
-    if status in {'needs_review','conflicting_evidence','unavailable'} or evidence.get('raw_class') in SCOPE_LABELS:
+    if record.decision in SCOPE_LABELS:
+        return {'status':'supported', 'suggested_label':None, 'reason':''}
+    if status == 'unavailable':
+        return {'status':'needs_review', 'suggested_label':None,
+                'reason':'Material recognition is unavailable right now.', 'unavailable':True}
+    if status in {'needs_review','conflicting_evidence'} or evidence.get('raw_class') in SCOPE_LABELS:
         suggestion = evidence.get('raw_class') if status != 'conflicting_evidence' else None
         return {'status':'needs_review', 'suggested_label':suggestion if suggestion in SCOPE_LABELS else None,
                 'reason':evidence.get('basis') or 'Check the category or take a clearer photo.'}

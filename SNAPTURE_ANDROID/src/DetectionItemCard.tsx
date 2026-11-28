@@ -1,9 +1,11 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Text from './PublicText';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
-import { imageUrl, type SceneItem } from './api';
-import ScanUpcyclingIdeas from './ScanUpcyclingIdeas';
+import type { SceneItem } from './api';
+import ScanPhoto from './ScanPhoto';
+
 import ItemActionAdvice from './ItemActionAdvice';
 import { sceneItemTitle } from './detectionPresentation';
 
@@ -23,7 +25,6 @@ export default function DetectionItemCard({item,number,category,color,explanatio
   const instructions=assessment?.segregation.instructions || [];
   const handling=item.handling;
   const special=handling?.route==='special_handling';
-  const ideas=item.automatic_route?.enabled && item.automatic_route.confirmation_required?[]:handling?handling.recommendations:item.prediction.recommendation_choices || [];
   return <View onLayout={event=>onLayout(event.nativeEvent.layout.y)} style={[s.card,selected && s.selected]}>
     <Pressable accessibilityRole="button" accessibilityLabel={`Select item ${number} card`} accessibilityValue={{text:`${title}. ${category}`}} accessibilityState={{expanded,selected}} accessibilityHint={expanded?'Collapse item details':'Expand classification and sorting details'} onPress={onToggle} style={s.header}>
       <View style={[s.number,{backgroundColor:color}]}><Text style={s.numberText}>{number}</Text></View>
@@ -38,7 +39,7 @@ export default function DetectionItemCard({item,number,category,color,explanatio
     </Pressable>
     <ItemActionAdvice item={item} onReview={onReview} onOpenGuide={guidesBusy?undefined:onOpenGuide}/>
     {expanded?<View style={s.details}>
-      {item.prediction.image_url?<Image source={{uri:imageUrl(item.prediction.image_url)}} resizeMode="contain" style={s.crop} accessibilityLabel={`Detected item ${number} crop for review`}/>:null}
+      {item.prediction.image_url?<ScanPhoto path={item.prediction.image_url} resizeMode="contain" style={s.crop} accessibilityLabel={`Detected item ${number} crop for review`}/>:null}
       {handling?<View><Text style={s.section}>{handling.title}</Text><Text style={s.body}>{handling.explanation}</Text>
         {handling.instructions.map((line,index)=><Text key={index} style={s.body}>{line}</Text>)}
         <Text style={s.reference}>Project status: {handling.verification_status.replace(/_/g,' ')}. Disposal selection is your intention, not AI ground truth.</Text>
@@ -52,13 +53,6 @@ export default function DetectionItemCard({item,number,category,color,explanatio
       <Text style={s.section}>Preparation</Text>
       {instructions.length?instructions.map((line,index)=><Text key={index} style={s.body}>{line}</Text>):<Text style={s.body}>{fallbackPreparation}</Text>}
       {onReview?<CardAction title={`Review item ${number}`} onPress={onReview}/>:null}
-      {!item.action_advice?.chosen_action?<ScanUpcyclingIdeas key={item.prediction.id} prediction={item.prediction}/>:null}
-      <Text style={s.section}>Reuse / recycling options</Text>
-      {ideas.length?ideas.map(idea=><View key={idea.id}><Text style={s.body}>{idea.title}</Text>{onOpenGuide?<CardAction title={openingGuide===idea.id?'Opening guide...':`Open guide: ${idea.title}`} disabled={guidesBusy} onPress={()=>onOpenGuide(idea.id)}/>:null}</View>):<>
-        <Text style={s.reference}>General reference, not item-specific approval:</Text>
-        {recoveryOptions.map((line,index)=><Text key={index} style={s.body}>{line}</Text>)}
-        {onReview?<Text style={s.reference}>Use Review item to check whether a reviewed project is available.</Text>:null}
-      </>}
       </>:null}
       {onShowPhoto?<CardAction title={`Show item ${number} in photo`} onPress={onShowPhoto}/>:null}
     </View>:null}

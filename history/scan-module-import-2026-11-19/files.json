@@ -1,0 +1,206 @@
+[
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/AssessmentScreen.test.tsx",
+    "existed": true,
+    "sha256": "ebecce3e2d96d5ad11e5e9d4056e952bf5c5563fe29cd3df0f0a379883ce3812",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/PreparationSteps.test.tsx",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/QuickAssessment.test.tsx",
+    "existed": true,
+    "sha256": "ef08ba47233d6e5a7388e906c2154653e8b6b795c986ae21f3e11e55915a7cb2",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/ScanUpcyclingIdeas.test.tsx",
+    "existed": true,
+    "sha256": "91c9f036ca1c173cf03794ac733c38be00db89f6ea04f8e0c00a61b7ffae85bc",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/SceneResults.test.tsx",
+    "existed": true,
+    "sha256": "7b89ef9a311c2e296f9b3ad856b2d8f7007cb972c02437eaecc1e0cb71c2ca3b",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/materialConditions.test.ts",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/materialPreparation.test.ts",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/projectFit.test.ts",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/AssessmentAdvice.tsx",
+    "existed": true,
+    "sha256": "41667bf92cab37f17b3b5f7ffd83bda7d1a437cf0eded03cd5c6a2479a8ae911",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/AssessmentScreen.tsx",
+    "existed": true,
+    "sha256": "1113b7b0f0ddc26d8f242b314c21a77072470437ed50dd300004dd5c353007b4",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/PreparationSteps.tsx",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/SceneResults.tsx",
+    "existed": true,
+    "sha256": "76a42cae81cf3fa3c33ae2d1e3075060bd99727b31b302ac9aad9b0e8660a652",
+    "local_matches_parent": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/UpcyclingIdeaChoices.tsx",
+    "existed": true,
+    "sha256": "4ea62af777ef195fc452eeac05954fabbd4a3eb150d4b015fa9c2e50bf492347",
+    "local_matches_parent": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/materialConditions.ts",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/materialPreparation.ts",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_ANDROID/src/projectFit.ts",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/core/assessment.py",
+    "existed": true,
+    "sha256": "307067e553df5a9e9debcdc804dd8402844ca3acbf8a3ca798d4ecb84a139c9a",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/core/recommendations.py",
+    "existed": true,
+    "sha256": "b4f8449eb679de3e458a9093e6002aa4245dd091e922a108cb5d21f05d2cbc7d",
+    "local_matches_parent": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/core/scan_ideas.py",
+    "existed": true,
+    "sha256": "9e5112c1b453e5e4c3dc98c64628f4e9ba73c22cd7b2f456a2054cb6257ab7e6",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/core/test_scan_ideas.py",
+    "existed": true,
+    "sha256": "4989120cde1317d40a034f7f8a60eb51e18a0ae718cf6cd8593ccafa4e307520",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/image_quality.py",
+    "existed": true,
+    "sha256": "21eb39ea5061b48b2af2361bb6dc921445622920c7cbf1c10052962e1faec323",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/material_classifier.py",
+    "existed": true,
+    "sha256": "de23869d47cc45325a32a88056f902323d22fbb00b7e46a128d17fa39efdce40",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/project_views.py",
+    "existed": true,
+    "sha256": "da6671369c293291dfacffa47079b610ab10ec187e313a3b255b7b58b82b8a73",
+    "local_matches_parent": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/scene_detector.py",
+    "existed": true,
+    "sha256": "600638b946103db964e83fd026b34430e3f7377e06724353cf6d7bd089e80904",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/scene_views.py",
+    "existed": true,
+    "sha256": "b81ab92bd6fbb8558620ba8c3ef4bc2b12d14c1f448ab4fccfee762326518332",
+    "local_matches_parent": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/test_phase1.py",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/test_preparation_progress.py",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/test_scenes.py",
+    "existed": true,
+    "sha256": "937b37fa0d14a5fbe8d8a1a9b31c2f30ab8a08a889417fa12d35ed147b953b0d",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/test_single_item_frame.py",
+    "existed": true,
+    "sha256": "ccad4418077ef7b856bbec35d8bc089c06cf39e80cdb6bd0ce4649a4fbed251f",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/views.py",
+    "existed": true,
+    "sha256": "7e1e90f048458866a67b7b40e79cb07abf6772ebeafe17dcc0bcdf40cd74ccf4",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ML/scripts/test_scope_inference.py",
+    "existed": true,
+    "sha256": "c237aab069301b55e9f5195d566ae1827f7a314a1278604a564429f995f1ee00",
+    "local_matches_parent": true
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/ItemActionAdvice.test.tsx",
+    "existed": true,
+    "sha256": "ec8036f7dc71790c58c255bc800908565d40c2a6521b91b31943fcedadfa0861"
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/ChangeProjectIdea.test.tsx",
+    "existed": true,
+    "sha256": "5ce179e955f576c895d3cff92af941967a1d5d5ce853cb5b1648c78bae53efa7"
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/TextilePresentation.test.tsx",
+    "existed": true,
+    "sha256": "bf1be32cdead5248cd27432ac042b46ae79fc10d84dd173d2a5d61f5449dff0d"
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/RecommendationOrder.test.tsx",
+    "existed": true,
+    "sha256": "3786b8999f1879960aa4aaea5d4aaa68f85ad642550023bd3c1dc389cd6eeda3"
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/CatalogProjectFlow.test.tsx",
+    "existed": true,
+    "sha256": "358c78438d35420b12d2c26473d685e024add4097d77294b9321dee193ff39c4"
+  },
+  {
+    "path": "SNAPTURE_ANDROID/__tests__/ScanImportFlow.test.tsx",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/test_scan_import_compatibility.py",
+    "existed": false
+  },
+  {
+    "path": "SNAPTURE_BACKEND/predictions/item_actions.py",
+    "existed": true,
+    "sha256": "7596bf1fe54bfacbbf6a00bf8897e0140a00a8bd6afb8686bc1d333e01ae36ba"
+  }
+]

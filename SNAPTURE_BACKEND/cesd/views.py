@@ -7,6 +7,7 @@ from datetime import date, datetime, time, timedelta
 from heapq import merge
 from functools import wraps
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.contrib.auth import authenticate, login as session_login, logout as session_logout
 from django.contrib.auth.models import User
@@ -14,11 +15,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
+from django.core.files.base import File
 from django.core.mail import send_mail
 from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
@@ -30,12 +33,12 @@ from django.views.static import serve
 from accounts.models import ApiToken, Profile
 from core.auth import user_from_request
 from core import views as core_views
-from .forms import BARANGAYS, AnnouncementForm, MaterialForm, PolicyForm, ScheduleForm
-from .models import Activity, Announcement, Material, Policy, Schedule, StaffAccess
+from .forms import BARANGAYS, AnnouncementForm, CESDEventForm, MaterialForm, PolicyForm, RecognitionForm, ScheduleForm
+from .models import Activity, Announcement, CESDEvent, CESDRecognition, Material, Policy, Schedule, StaffAccess
 
 
 def audit(actor, action, record):
-    label = f'{record.waste_type} · {record.barangay} · {record.collection_date}' if isinstance(record, Schedule) else (getattr(record, 'title', None) or getattr(record, 'email', None) or str(record))
+    label = f'General Collection · {record.barangay} · {record.collection_date}' if isinstance(record, Schedule) else (getattr(record, 'title', None) or getattr(record, 'email', None) or str(record))
     Activity.objects.create(actor=actor, action=action, record_type=record.__class__.__name__,
         record_id=str(record.pk), record_label=label[:180])
 
@@ -242,25 +245,38 @@ def activity(request):
         'record_label': row.record_label, 'timestamp': row.timestamp.isoformat()} for row in page], 'pages': page.paginator.num_pages, 'count': page.paginator.count})
 
 
-RESOURCES = {'policies': (Policy, PolicyForm), 'materials': (Material, MaterialForm), 'schedules': (Schedule, ScheduleForm), 'announcements': (Announcement, AnnouncementForm)}
+RESOURCES = {'policies': (Policy, PolicyForm), 'materials': (Material, MaterialForm), 'schedules': (Schedule, ScheduleForm),
+             'announcements': (Announcement, AnnouncementForm), 'events': (CESDEvent, CESDEventForm),
+             'recognitions': (CESDRecognition, RecognitionForm)}
 
 
 def record_json(row):
     result = {'id': row.pk, 'created_at': row.created_at.isoformat(), 'updated_at': row.updated_at.isoformat(),
-        'updated_by': row.updated_by.profile.display_name or row.updated_by.email, 'status': row.status}
+        'updated_by': getattr(getattr(row.updated_by, 'profile', None), 'display_name', '') or row.updated_by.email,
+        'status': row.status}
     if isinstance(row, Schedule):
+        result['collection'] = 'General Collection'
         result.update({f: getattr(row, f) for f in ['waste_type', 'barangay', 'notes']})
         result.update(collection_date=row.collection_date.isoformat(), start_time=row.start_time.strftime('%H:%M'),
             end_time=row.end_time.strftime('%H:%M'), day=row.collection_date.strftime('%A'))
     else:
         result['published_at'] = row.published_at.isoformat() if row.published_at else None
-        result.update({f: getattr(row, f) for f in ['title', 'category', 'description']})
-        kind = 'policies' if isinstance(row, Policy) else 'materials'
+        result.update(title=row.title, description=row.description)
+        if hasattr(row, 'category'):
+            result['category'] = row.category
+        kind = next(key for key, (model, _) in RESOURCES.items() if isinstance(row, model))
         result['file_url'] = f'/api/cesd/files/{kind}/{row.pk}/' if getattr(row, 'attachment', None) else None
+        extension = Path(row.attachment.name).suffix.upper().lstrip('.') if getattr(row, 'attachment', None) else ''
+        result['format'] = 'JPG' if extension == 'JPEG' else extension or 'Text'
+        result['legacy_file'] = extension in {'MP4', 'WEBM', 'WEBP'}
         if isinstance(row, Policy):
-            result.update(content=row.content, effective_date=row.effective_date.isoformat())
+            result.update(content=row.content, effective_date=row.effective_date.isoformat() if row.effective_date else None)
         elif isinstance(row, Material):
             result['material_type'] = row.material_type
+        elif isinstance(row, CESDEvent):
+            result.update(event_details(row))
+        elif isinstance(row, CESDRecognition):
+            result.update(recognition_details(row), completion_id=row.completion_id)
     return result
 
 
@@ -316,27 +332,47 @@ def dashboard(request):
         unknown += rows.filter(status='Published', published_at__isnull=True).count()
         pending = updated.filter(status='Draft')
         counts[kind + '_drafts'] = pending.count()
-        drafts.append([{'type': kind, **record_json(row)} for row in pending[:3]])
+        drafts.append([{'type': kind, **record_json(row)} for row in pending[:4]])
         # CESD personnel can already see both Draft and Published content.
         recent[kind] = [record_json(row) for row in updated[:3]]
     schedules = Schedule.objects.filter(collection_date__gte=start, collection_date__lt=finish).select_related('updated_by', 'updated_by__profile').order_by('collection_date', 'start_time', 'pk')
     counts['schedules'] = schedules.count()
     counts['drafts'] = sum(counts.pop(kind + '_drafts') for kind in ('policies', 'materials', 'announcements'))
+    from .experience import completed_rows, trends, posts, post_json, legacy_undated
+    completions = list(completed_rows(start, min(finish - timedelta(days=1), timezone.localdate())))
+    resource_drafts = [row for group in drafts for row in group if row['type'] != 'announcements']
+    resource_drafts.sort(key=lambda row: row['updated_at'], reverse=True)
+    counts['resource_drafts'] = Policy.objects.filter(status='Draft', updated_at__gte=lower, updated_at__lt=upper).count() + Material.objects.filter(status='Draft', updated_at__gte=lower, updated_at__lt=upper).count()
     return JsonResponse({'month': month, 'timezone': str(zone), 'start': start.isoformat(),
         'end': (finish - timedelta(days=1)).isoformat(), 'counts': counts,
         'unknown_publication_dates': unknown,
+        'analytics': trends(completions, start, finish - timedelta(days=1)),
+        'unknown_completion_dates': legacy_undated(),
+        'resource_drafts': resource_drafts[:4],
+        'community': [post_json(post) for post in posts().order_by('-published_at', '-pk')[:3]],
         'mobile_activity': mobile_activity(start, finish - timedelta(days=1)),
         'drafts': list(merge(*drafts, key=lambda row: (row['updated_at'], row['id'], row['type']), reverse=True))[:3],
         'schedules': [record_json(row) for row in schedules[:3]], **recent})
 
 
 @staff_required()
-@require_http_methods(['GET', 'POST'])
+@require_http_methods(['GET', 'POST', 'DELETE'])
 def records(request, resource, pk=None):
     if resource not in RESOURCES:
         raise Http404()
     model, form_class = RESOURCES[resource]
     row = get_object_or_404(model, pk=pk) if pk else None
+    if request.method == 'DELETE':
+        if row is None:
+            return JsonResponse({'detail': 'Select a record to delete.'}, status=400)
+        try:
+            with transaction.atomic():
+                audit(request.user, 'Deleted ' + row._meta.model_name, row)
+                row.delete()
+        except ProtectedError:
+            return JsonResponse({'detail': 'This event has recognition records. Keep the event or move its recognition records first.'}, status=409)
+        # FileField storage is intentionally retained; cleanup is a separate retention task.
+        return JsonResponse({'deleted': True})
     if request.method == 'POST':
         form = form_class(request.POST, request.FILES, instance=row)
         if not form.is_valid():
@@ -344,15 +380,36 @@ def records(request, resource, pk=None):
         with transaction.atomic():
             row = form.save(commit=False)
             row.updated_by = request.user
+            if isinstance(form, RecognitionForm) and form.shared_post:
+                post = form.shared_post
+                row.completion = post.completion
+                row.instructions = post.completion.project.steps
+                if post.completion.image and 'attachment' not in request.FILES and (not row.attachment or 'shared_project' in form.changed_data):
+                    try:
+                        with post.completion.image.open('rb') as source:
+                            row.attachment.save('finished.jpg', File(source), save=False)
+                    except (OSError, ValueError):
+                        return JsonResponse({'detail': 'The shared finished photo is unavailable. Upload a photo to continue.'}, status=400)
             row.save()
-            audit(request.user, ('Updated ' if pk else 'Created ') + {'policies': 'policy', 'materials': 'material', 'schedules': 'schedule', 'announcements': 'announcement'}[resource], row)
+            audit(request.user, ('Updated ' if pk else 'Created ') + {
+                'policies': 'policy', 'materials': 'material', 'schedules': 'schedule', 'announcements': 'announcement',
+                'events': 'CESD event', 'recognitions': 'CESD recognition',
+            }[resource], row)
         return JsonResponse({'record': record_json(row)}, status=200 if pk else 201)
     if pk:
         return JsonResponse({'record': record_json(row)})
     rows = model.objects.select_related('updated_by', 'updated_by__profile').order_by('-updated_at', '-pk')
+    if resource == 'events':
+        rows = rows.annotate(rewarded_count=Count('recognitions', filter=Q(recognitions__status='Published')))
+    elif resource == 'recognitions':
+        rows = rows.select_related('event')
     search = request.GET.get('search', '').strip()
     if search:
-        rows = rows.filter(Q(waste_type__icontains=search) | Q(barangay__icontains=search)) if resource == 'schedules' else rows.filter(Q(title__icontains=search) | Q(description__icontains=search))
+        if resource == 'schedules':
+            if search.casefold() not in 'general collection':
+                rows = rows.filter(Q(barangay__icontains=search) | Q(notes__icontains=search))
+        else:
+            rows = rows.filter(Q(title__icontains=search) | Q(description__icontains=search))
     for field in ['status', 'category', 'material_type', 'waste_type', 'barangay']:
         if request.GET.get(field) and field in {f.name for f in model._meta.fields}:
             rows = rows.filter(**{field: request.GET[field]})
@@ -362,24 +419,34 @@ def records(request, resource, pk=None):
         except ValueError:
             return JsonResponse({'detail': 'Month must use YYYY-MM.'}, status=400)
         rows = rows.filter(collection_date__year=start.year, collection_date__month=start.month)
+    if resource == 'announcements' and request.GET.get('month'):
+        try:
+            month_start = date.fromisoformat(request.GET['month'] + '-01')
+        except ValueError:
+            return JsonResponse({'detail': 'Month must use YYYY-MM.'}, status=400)
+        rows = rows.filter(published_at__year=month_start.year, published_at__month=month_start.month)
     page = Paginator(rows, 10).get_page(request.GET.get('page', 1))
     return JsonResponse({'results': [record_json(r) for r in page], 'count': page.paginator.count, 'pages': page.paginator.num_pages, 'page': page.number})
 
 
 @require_http_methods(['GET'])
 def file_view(request, resource, pk):
-    if resource not in {'policies', 'materials'}:
+    if resource not in {'policies', 'materials', 'announcements', 'events', 'recognitions'}:
         raise Http404()
     row = get_object_or_404(RESOURCES[resource][0], pk=pk)
     permitted = request.user.is_authenticated and request.user.is_active and (
         StaffAccess.objects.filter(user=request.user).exists() or
         request.user.has_perm(f'cesd.view_{row._meta.model_name}'))
-    if row.status != 'Published' and not permitted:
+    published = row.status == 'Published' and (resource != 'recognitions' or row.event.status == 'Published')
+    if not published and not permitted:
         raise Http404()
     if not row.attachment:
         raise Http404()
     content_type = mimetypes.guess_type(row.attachment.name)[0] or 'application/octet-stream'
-    file = row.attachment.open('rb')
+    try:
+        file = row.attachment.open('rb')
+    except FileNotFoundError as exc:
+        raise Http404() from exc
     size = row.attachment.size
     requested_range = request.headers.get('Range', '')
     if requested_range:
@@ -409,7 +476,7 @@ def file_view(request, resource, pk):
         response['Content-Range'] = f'bytes {start}-{end}/{size}'
         response['Content-Length'] = end - start + 1
     else:
-        response = FileResponse(file, content_type=content_type)
+        response = FileResponse(file, content_type=content_type, filename=f'{row.title}{Path(row.attachment.name).suffix}', as_attachment=Path(row.attachment.name).suffix.lower() == '.docx')
     response['Accept-Ranges'] = 'bytes'
     response['X-Content-Type-Options'] = 'nosniff'
     response['X-Frame-Options'] = 'SAMEORIGIN'
@@ -449,7 +516,61 @@ def announcements(request):
     rows = Announcement.objects.filter(status='Published').order_by('-published_at', '-pk')
     return JsonResponse({'entries': [{'id': str(row.pk), 'title': row.title,
         'description': row.description, 'category': row.category,
+        'imageUrl': f'/api/cesd/files/announcements/{row.pk}/?v={row.updated_at.timestamp()}' if row.attachment else None,
         'publishedAt': (row.published_at or row.updated_at).isoformat()} for row in rows]})
+
+
+def event_details(row):
+    return {
+        'id': row.pk, 'title': row.title, 'event_date': row.event_date.isoformat(),
+        'event_time': row.event_time.strftime('%H:%M') if row.event_time else None,
+        'location': row.location, 'description': row.description,
+        'participation_instructions': row.participation_instructions,
+        'rewarded_count': row.rewarded_count if hasattr(row, 'rewarded_count') else row.recognitions.filter(status='Published').count(),
+        'image_url': f'/api/cesd/files/events/{row.pk}/?v={row.updated_at.timestamp()}' if row.attachment else None,
+    }
+
+
+def recognition_details(row):
+    return {
+        'id': row.pk, 'event_id': row.event_id, 'event_name': row.event.title,
+        'creator': row.creator, 'title': row.title, 'description': row.description,
+        'recognition_date': row.recognition_date.isoformat(), 'instructions': row.instructions,
+        'image_url': f'/api/cesd/files/recognitions/{row.pk}/?v={row.updated_at.timestamp()}' if row.attachment else None,
+    }
+
+
+def published_events():
+    return CESDEvent.objects.filter(status='Published').annotate(
+        rewarded_count=Count('recognitions', filter=Q(recognitions__status='Published')))
+
+
+@require_http_methods(['GET'])
+def events(request):
+    now = timezone.localtime(timezone=ZoneInfo('Asia/Manila'))
+    rows = published_events()
+    has_passed = Q(event_date__lt=now.date()) | Q(event_date=now.date(), event_time__lt=now.time())
+    upcoming = rows.exclude(has_passed).order_by('event_date', 'event_time', 'pk')
+    past = rows.filter(has_passed).order_by('-event_date', '-event_time', '-pk')
+    return JsonResponse({'upcoming': [event_details(row) for row in upcoming],
+                         'past': [event_details(row) for row in past]})
+
+
+@require_http_methods(['GET'])
+def rewarded_projects(request, pk=None):
+    rows = published_events().filter(rewarded_count__gt=0)
+    if pk is None:
+        return JsonResponse({'events': [event_details(row) for row in rows.order_by('-event_date', '-pk')]})
+    event = get_object_or_404(published_events(), pk=pk)
+    recognitions = event.recognitions.filter(status='Published').select_related('event').order_by('-recognition_date', '-pk')
+    return JsonResponse({'event': event_details(event), 'projects': [recognition_details(row) for row in recognitions]})
+
+
+@staff_required()
+@require_http_methods(['GET'])
+def recognition_events(request):
+    return JsonResponse({'events': list(CESDEvent.objects.order_by('-event_date', '-pk').values(
+        'id', 'title', 'event_date', 'status'))})
 
 
 @require_http_methods(['GET'])
@@ -470,7 +591,7 @@ def collection(request):
         start = date.fromisoformat(month + '-01')
         rows = Schedule.objects.filter(barangay__iexact=barangay, collection_date__year=start.year, collection_date__month=start.month).order_by('collection_date', 'start_time', 'pk')
         result['entries'] += [{'id': f'cesd-schedule-{row.pk}', 'date': row.collection_date.isoformat(), 'barangay': row.barangay,
-            'title': f'{row.waste_type} collection', 'status': row.status,
+            'title': 'General Collection', 'status': row.status,
             'description': f'{row.start_time:%H:%M}–{row.end_time:%H:%M}. {row.notes}', 'source': 'CESD staff schedule'} for row in rows]
         result['status'] = 'available' if result['entries'] else 'unavailable'
     return JsonResponse(result)

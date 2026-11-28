@@ -1,0 +1,20 @@
+{
+  "moves": {
+    "SNAPTURE_SYSTEM_Complete_Documentation.docx": "documentation/exports/SNAPTURE_SYSTEM_Complete_Documentation.docx",
+    "SNAPTURE_SYSTEM_Complete_Documentation.pdf": "documentation/exports/SNAPTURE_SYSTEM_Complete_Documentation.pdf",
+    "documentation_sources.json": "documentation/provenance/root-documentation_sources.json",
+    "COMPLETE_DOCUMENTATION.md": "documentation/project/COMPLETE_DOCUMENTATION.md",
+    "BACKUP_AND_RESTORE.md": "documentation/project/guides/BACKUP_AND_RESTORE.md"
+  },
+  "edited_links": [
+    "documentation/project/reports/CLEANUP_REPORT.md"
+  ],
+  "sha256": {
+    "SNAPTURE_SYSTEM_Complete_Documentation.docx": "79c377261c88763fa3e2c5fb25bf7eeaeec4b5940b9788dc51a1ead631974076",
+    "SNAPTURE_SYSTEM_Complete_Documentation.pdf": "a7b21688bb5094108d2da95c75be898b21bfedbafcd8449681acd65dfa07b307",
+    "documentation_sources.json": "e494b80c72fc5e3018277650462052bf3735b68b86774f4f583fb22c05cc9e66",
+    "COMPLETE_DOCUMENTATION.md": "c96b24a1d2d17b3a06d15aaf38c7d164e3f34295ae30bfb779a085906a1008ce",
+    "BACKUP_AND_RESTORE.md": "6c949bdf641fe7667ba5749f3c8bd47b1e4f9b4a90650cccc1e96cb4796dbae6",
+    "documentation/project/reports/CLEANUP_REPORT.md": "6fe3fd6400f164368960b6ee8276d7722fd3be03978f9002c9d560157692e08a"
+  }
+}

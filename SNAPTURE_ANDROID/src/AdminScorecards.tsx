@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
+import LoadingState from './LoadingState';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getEvaluationReport, getEvaluationRuns, type EvaluationReport, type EvaluationRunSummary, type EvaluationRate } from './api';
 
@@ -36,7 +37,7 @@ export default function AdminScorecards() {
     <Text style={s.body}>Expert-reviewed test cases, not camera confidence or user-satisfaction scores.</Text>
     {!open ? <Button title="Open evaluation scorecards" onPress={() => { load(); }} /> : <>
       <Button title="Close scorecards" disabled={busy} onPress={() => setOpen(false)} />
-      {busy ? <Text style={s.body}>Loading scorecards...</Text> : null}
+      {busy ? <LoadingState label="Loading scorecards…"/> : null}
       {error ? <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button title="Retry scorecards" disabled={busy} onPress={() => { load(result?.run.id); }} /></> : null}
       {!busy && !error && !result && !runs.length ? <Text style={s.body}>No evaluation runs yet. Create a run and adjudicate test cases in Django administration. No accuracy claim is available.</Text> : null}
       {!result ? runs.map(run => <Button key={run.id} title={`${run.name} · ${run.split} · ${run.frozen ? 'Frozen' : 'Draft'}`} disabled={busy} onPress={() => { load(run.id); }} />) : <>

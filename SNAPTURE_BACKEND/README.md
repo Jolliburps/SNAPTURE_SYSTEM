@@ -10,10 +10,10 @@ the existing TensorFlow model in `../SNAPTURE_ML`.
 
 ## Start locally
 
-Run these commands from `SNAPTURE_BACKEND`:
+Load the backend settings as shown in [the runbook](../RUNBOOK.md#3-start-the-shared-backend-terminal-1). From the repository root, run:
 
 ```powershell
-cd "C:\Users\My PC\Documents\SNAPTURE_SYSTEM\SNAPTURE_BACKEND"
+Set-Location .\SNAPTURE_BACKEND
 & "..\SNAPTURE_ML\.venv\Scripts\python.exe" manage.py migrate
 & "..\SNAPTURE_ML\.venv\Scripts\python.exe" manage.py runserver 0.0.0.0:8000
 ```
@@ -74,6 +74,9 @@ POST /api/auth/me/photo/           authenticated multipart image, max 5 MB
 GET  /api/projects/                started projects for current user
 POST /api/projects/                start selected scan recommendation
 PATCH /api/projects/<id>/steps/<index>/  mark text step complete/incomplete
+POST /api/upcycling/projects/<id>/steps/<index>/progress-photo/  save an optional private image
+GET  /api/upcycling/projects/<id>/community/  preview a completed project for sharing
+POST /api/upcycling/projects/<id>/community/  publish with a finished photo or reuse a saved cover
 GET  /api/auth/admin/overview/    administrator only
 GET  /api/predictions/
 GET  /api/predictions/saved/       all selected recommendations for current user
@@ -85,6 +88,14 @@ GET  /api/predictions/questions/<label>/
 GET  /api/datasets/counts/         administrator only
 POST /api/datasets/upload/         administrator only
 ```
+
+## Resident project completion and sharing
+
+Residents follow the written guide and mark each step done. The project appears in Completed Projects when all steps are checked, with or without progress photos. Existing verified step progress is carried into the checklist. The scan and suitability checks still determine which projects a resident may start.
+
+Android sends `checklist: true` when patching a step. This allows a project created under the earlier photo workflow to use the written checklist while preserving its saved photos and evidence records.
+
+Residents can optionally save progress photos privately. To share a completed project, they review the written steps, select one finished-project photo if a saved cover is unavailable, and choose which progress photos to include. Sharing records the resident's completion and is separate from CESD evaluation and event recognition.
 
 Dataset uploads are accepted only for the seven approved labels and are kept
 pending until an administrator reviews them. Invalid, unreadable, tiny, or

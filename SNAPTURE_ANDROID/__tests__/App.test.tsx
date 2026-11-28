@@ -13,16 +13,20 @@ test('renders correctly', async () => {
   });
 });
 
-test('keeps Camera centered in the primary navigation', async () => {
+test('uses the four approved destinations in the existing bottom navigation', async () => {
   const navigate = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(() => {
     renderer = ReactTestRenderer.create(<BottomNavigation active="home" navigate={navigate} />);
   });
   const tabs = renderer.root.findAllByProps({ accessibilityRole: 'tab' });
-  expect([...new Set(tabs.map((tab) => tab.props.accessibilityLabel))]).toEqual(['Home', 'Learn', 'Camera', 'Waste', 'Profile']);
-  const camera = tabs.find((tab) => tab.props.accessibilityLabel === 'Camera' && typeof tab.props.onPress === 'function');
-  expect(camera).toBeDefined();
-  await ReactTestRenderer.act(() => camera?.props.onPress());
-  expect(navigate).toHaveBeenCalledWith('camera');
+  const labels=['Home','Learn','Community','Projects'];
+  expect([...new Set(tabs.map((tab) => tab.props.accessibilityLabel))]).toEqual(labels);
+  const scan=renderer.root.findAllByProps({accessibilityRole:'button',accessibilityLabel:'Camera'}).find(node=>node.props.onPress);
+  expect(scan).toBeDefined();
+  await ReactTestRenderer.act(() => {
+    for(const label of labels)tabs.find(tab=>tab.props.accessibilityLabel===label && tab.props.onPress)!.props.onPress();
+    scan!.props.onPress();
+  });
+  expect(navigate.mock.calls).toEqual([...labels.map(label=>[label.toLowerCase()]),['camera']]);
 });

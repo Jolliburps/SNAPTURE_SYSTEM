@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useState, type Ref } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
 
-export default function PasswordField({label,value,onChangeText,placeholder,style,newPassword=false}:{label:string;value:string;onChangeText:(value:string)=>void;placeholder:string;style?:StyleProp<ViewStyle>;newPassword?:boolean}) {
+type KeyboardProps = Pick<TextInputProps,'returnKeyType'|'submitBehavior'|'onSubmitEditing'|'onFocus'|'onBlur'>;
+
+export default function PasswordField({label,value,onChangeText,placeholder,style,newPassword=false,editable=true,inputRef,keyboardProps}:{label:string;value:string;onChangeText:(value:string)=>void;placeholder:string;style?:StyleProp<ViewStyle>;newPassword?:boolean;editable?:boolean;inputRef?:Ref<React.ComponentRef<typeof TextInput>>;keyboardProps?:KeyboardProps}) {
   const [visible,setVisible]=useState(false);
   return <View style={[style,s.field]}>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9aa9a0" secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} autoComplete={newPassword?'new-password':'current-password'} textContentType={newPassword?'newPassword':'password'} style={s.input}/>
+    <TextInput ref={inputRef} {...keyboardProps} accessibilityLabel={label} value={value} onChangeText={onChangeText} editable={editable} placeholder={placeholder} placeholderTextColor="#63756a" secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} autoComplete={newPassword?'new-password':'current-password'} textContentType={newPassword?'newPassword':'password'} style={s.input}/>
     <Pressable accessibilityRole="button" accessibilityLabel={`${visible?'Hide':'Show'} ${label.toLowerCase()}`} accessibilityState={{checked:visible}} onPress={()=>setVisible(previous=>!previous)} style={s.toggle}>
       {visible?<EyeOff size={22} color="#176b45"/>:<Eye size={22} color="#176b45"/>}
     </Pressable>

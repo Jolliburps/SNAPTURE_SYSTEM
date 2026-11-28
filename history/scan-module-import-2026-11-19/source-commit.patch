@@ -1,0 +1,1233 @@
+diff --git a/PHASE1_CAMERA.md b/PHASE1_CAMERA.md
+new file mode 100644
+index 0000000..0ff41c2
+--- /dev/null
++++ b/PHASE1_CAMERA.md
+@@ -0,0 +1,22 @@
++# Camera Phase 1
++
++## Existing architecture retained
++
++- Android sends the camera guide coordinates with a single-item photo to Django's scene endpoint. EXIF orientation and preview-cover mapping are applied before cropping. Only the guide crop is retained for this flow.
++- Local OWL-ViT uses text queries, its saved Hugging Face processor, duplicate filtering and principal-region selection. People, holding hands and nearby animals are context rather than automatic rejection when a target is located.
++- MobileNetV2 classifies the selected padded region into seven material categories. The active checkpoint is the experimental October 6 candidate, not a newly trained model. Its configured input size uses bilinear resizing and float32 RGB in 0–255; MobileNet normalization is embedded in the checkpoint. OWL-ViT retains its own model-specific processor. Applying a second common normalization would be incorrect.
++- Existing assessment, confidence validation, recommendations, history, privacy processing and project completion are retained. No confidence thresholds or model weights are changed.
++
++## Changes
++
++- Quality checks add conditional low-resolution and possible overexposure warnings alongside existing darkness/softness/edge checks. Uniform white paper is not treated as overexposure. These are advisory heuristics, not validated image-quality scores; a weak model proposal does not itself establish poor photo quality.
++- Detector and material encoding boundaries correct EXIF orientation before RGB conversion. This fixes direct material callers losing orientation when encoding to PNG. Resize and embedded normalization remain in the classifier's existing preprocessing path.
++- Accepted detector coordinates are stored separately as `localized_box`. The padded `classification_crop` remains the actual classifier input. Serialization exposes only valid, accepted localization bounds, never a fabricated whole-frame or padded-crop outline.
++- Android draws accepted focus bounds in theme green on the existing photo, uses contain-image coordinates and rejects invalid/out-of-range boxes. No separate zoom-image section is added.
++- Historical records without measured localization remain accessible but receive no reconstructed focus box. No database migration is required.
++
++## Verification
++
++Backend tests cover quality signals, EXIF consistency, accepted versus uncertain bounds, frame cropping, saved coordinates, contextual hands/people/animals, seven-category selection, detector filtering and classification. Classifier tests cover configured dimensions and raw RGB range. Android tests cover conditional warnings, camera behavior and valid green versus invalid bounds.
++
++These regression tests do not measure object localization accuracy or material accuracy on real phone photos. Next evaluation needs reviewed examples from all seven categories with main-object boxes, plus unsupported look-alikes. Confidence automation still requires the existing validation policy; Phase 1 does not certify the experimental checkpoint.
+diff --git a/SNAPTURE_ANDROID/__tests__/AssessmentScreen.test.tsx b/SNAPTURE_ANDROID/__tests__/AssessmentScreen.test.tsx
+index 54abefa..14e54ec 100644
+--- a/SNAPTURE_ANDROID/__tests__/AssessmentScreen.test.tsx
++++ b/SNAPTURE_ANDROID/__tests__/AssessmentScreen.test.tsx
+@@ -77,7 +77,7 @@ test('failed assessment update leaves its inputs and shows no success confirmati
+   const prediction = { id: 5, quantity: 2, confidence: .5, recommendation_choices: [], assessment:{material:{label:'paper'},questions:[{id:'condition',label:'Condition',options:['Clean and dry']}]} } as unknown as Prediction;
+   let tree!: Renderer.ReactTestRenderer;
+   await Renderer.act(async () => { tree = Renderer.create(<AssessmentScreen prediction={prediction} onChange={jest.fn()} onBack={jest.fn()} onSaved={jest.fn()} onRetry={jest.fn()} />); });
+-  const condition = () => tree.root.findAllByProps({ accessibilityLabel:'Clean and dry, with no known chemical contact' }).find(node=>node.props.onPress)!;
++  const condition = () => tree.root.findAllByProps({ accessibilityLabel:'Clean and dry paper' }).find(node=>node.props.onPress)!;
+   await Renderer.act(async () => { condition().props.onPress(); });
+   const save = tree.root.findAllByProps({ accessibilityLabel: 'Show sorting advice' }).find(node => typeof node.props.onPress === 'function')!;
+   await Renderer.act(async () => { await save.props.onPress(); });
+diff --git a/SNAPTURE_ANDROID/__tests__/PreparationSteps.test.tsx b/SNAPTURE_ANDROID/__tests__/PreparationSteps.test.tsx
+new file mode 100644
+index 0000000..30776b0
+--- /dev/null
++++ b/SNAPTURE_ANDROID/__tests__/PreparationSteps.test.tsx
+@@ -0,0 +1,13 @@
++import React from 'react';
++import Renderer from 'react-test-renderer';
++import PreparationSteps from '../src/PreparationSteps';
++test('one readiness check follows preparation and can return to steps without saving',async()=>{
++  const complete=jest.fn(),edit=jest.fn();let tree!:Renderer.ReactTestRenderer;
++  await Renderer.act(()=>{tree=Renderer.create(<PreparationSteps plan={{title:'Dry paper',steps:['Air dry.']}} busy={false} onComplete={complete} onEdit={edit}/>);});
++  const press=async(label:string)=>{await Renderer.act(()=>tree.root.findAllByProps({accessibilityLabel:label}).find(n=>typeof n.props.onPress==='function')!.props.onPress());};
++  await press('Preparation finished');expect(complete).not.toHaveBeenCalled();
++  await press('Not ready yet');expect(JSON.stringify(tree.toJSON())).toContain('Air dry.');
++  await press('Preparation finished');await press('Correct preparation condition');expect(edit).toHaveBeenCalledTimes(1);
++  await press('Confirm preparation readiness');expect(complete).toHaveBeenCalledTimes(1);
++  await Renderer.act(()=>tree.unmount());
++});
+diff --git a/SNAPTURE_ANDROID/__tests__/QuickAssessment.test.tsx b/SNAPTURE_ANDROID/__tests__/QuickAssessment.test.tsx
+index 1a2cd53..b673325 100644
+--- a/SNAPTURE_ANDROID/__tests__/QuickAssessment.test.tsx
++++ b/SNAPTURE_ANDROID/__tests__/QuickAssessment.test.tsx
+@@ -2,6 +2,7 @@ import React from 'react';
+ import Renderer from 'react-test-renderer';
+ import { TextInput } from 'react-native';
+ import AssessmentScreen from '../src/AssessmentScreen';
++import {materialConditions} from '../src/materialConditions';
+ import {MATERIAL_NAMES} from '../src/detectionPresentation';
+ import { getAssessmentQuestions,updatePrediction,type Prediction } from '../src/api';
+ jest.mock('../src/api',()=>({imageUrl:(uri:string)=>uri,getAssessmentQuestions:jest.fn(),updatePrediction:jest.fn()}));
+@@ -28,7 +29,7 @@ test.each(Object.entries(MATERIAL_NAMES))('uncertain %s confirms that category e
+   await press(tree,`Yes, this is ${name}`);
+   expect(getAssessmentQuestions).toHaveBeenCalledWith(label);
+   expect(tree.root.findAllByProps({accessibilityLabel:'Show sorting advice'})).toHaveLength(0);
+-  await press(tree,'Clean and dry, with no known chemical contact');
++  await press(tree,materialConditions(label)!.choices[0].label);
+   await press(tree,'Show sorting advice');
+   expect(updatePrediction).toHaveBeenCalledWith(2,{condition:'Clean and dry',previous_contents:'No chemical contact known',answers:{material_confirmation:label,contamination:'None known',moisture:'Dry'}});
+   expect(unknown.decision).toBe('unknown_unsupported');
+@@ -56,7 +57,7 @@ test('saving a framed fabric confirmation immediately shows its own upcycling ch
+   (updatePrediction as jest.Mock).mockResolvedValue({prediction:updated});
+   const tree=await render(fabric);
+   await press(tree,'Yes, this is Fabric Scraps');
+-  await press(tree,'Clean and dry, with no known chemical contact');
++  await press(tree,'Clean and dry fabric');
+   await press(tree,'Show sorting advice');
+   expect(updatePrediction).toHaveBeenCalledWith(277,expect.objectContaining({condition:'Clean and dry',answers:expect.objectContaining({material_confirmation:'fabric_scraps'})}));
+   expect(tree.root.findAllByProps({accessibilityLabel:'Choose task: Cleaning cloth'}).length).toBeGreaterThan(0);
+@@ -67,8 +68,8 @@ test('saving a framed fabric confirmation immediately shows its own upcycling ch
+ 
+ test('one explicit condition choice replaces three questions; sorting never requires quantity',async()=>{
+   const tree=await render(paper);expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+-  expect(tree.root.findAllByProps({accessibilityLabel:'Clean and dry, with no known chemical contact'})[0].props.accessibilityState.checked).toBe(false);
+-  await press(tree,'Yes, this is Paper');await press(tree,'Clean and dry, with no known chemical contact');expect(tree.root.findAllByProps({accessibilityLabel:'previous_contents: No chemical contact known'})).toHaveLength(0);
++  expect(tree.root.findAllByProps({accessibilityLabel:'Clean and dry paper'})[0].props.accessibilityState.checked).toBe(false);
++  await press(tree,'Yes, this is Paper');await press(tree,'Clean and dry paper');expect(tree.root.findAllByProps({accessibilityLabel:'previous_contents: No chemical contact known'})).toHaveLength(0);
+   (updatePrediction as jest.Mock).mockResolvedValue({prediction:{...paper,assessment:{...paper.assessment,segregation:{status:'available',category:'Potentially recyclable',instructions:['Keep clean paper separate.'],sources:[]}}}});
+   const onBack=jest.fn();await Renderer.act(()=>tree.update(<AssessmentScreen prediction={paper} onBack={onBack} onRetry={jest.fn()} onSaved={jest.fn()} onChange={jest.fn()}/>));
+   await press(tree,'Show sorting advice');
+@@ -121,7 +122,7 @@ test.each(Object.keys(require('../src/detectionPresentation').MATERIAL_NAMES))(
+       questions,quick_check:paperCheck}} as unknown as Prediction;
+     const tree=await render(prediction);
+     expect(tree.root.findAllByProps({accessibilityLabel:'previous_contents: No chemical contact known'})).toHaveLength(0);
+-    expect(tree.root.findAllByProps({accessibilityLabel:'Clean and dry, with no known chemical contact'}).length).toBeGreaterThan(0);
++    expect(tree.root.findAllByProps({accessibilityLabel:materialConditions(label)!.choices[0].label}).length).toBeGreaterThan(0);
+     await press(tree,'Known contact with a chemical or cleaning product');
+     (updatePrediction as jest.Mock).mockResolvedValue({prediction});
+     await press(tree,'Show sorting advice');
+@@ -132,3 +133,24 @@ test.each(Object.keys(require('../src/detectionPresentation').MATERIAL_NAMES))(
+     await Renderer.act(()=>tree.unmount());
+   },
+ );
++
++
++test.each([false,true])('wet paper preparation saves the same scan, handles failure=%s and unlocks ideas only after success',async fail=>{
++  const wet={...paper,id:622,condition:'Needs cleaning',answers:{contamination:'None known',moisture:'Wet'},assessment:{...paper.assessment,material:{label:'paper',title:'Paper',status:'user_selected'}}} as unknown as Prediction;
++  const prepared={...wet,condition:'Clean and dry',answers:{contamination:'None known',moisture:'Dry'},upcycling_ideas:[{id:'paper_gift',title:'Gift wrapping',summary:'Reuse dry paper.',materials:['Paper'],steps:['Inspect.','Fold.']}]} as Prediction;
++  if(fail)(updatePrediction as jest.Mock).mockRejectedValue(new Error('Connection interrupted'));
++  else (updatePrediction as jest.Mock).mockResolvedValue({prediction:prepared});
++  const tree=await render(wet);
++  const button=()=>tree.root.findAllByProps({accessibilityLabel:'Confirm preparation readiness'}).find(node=>typeof node.props.onPress==='function')!;
++  expect(JSON.stringify(tree.toJSON())).not.toContain('Choose task: Gift wrapping');
++  expect(button()).toBeUndefined();
++  await press(tree,'Preparation finished');
++  expect(button().props.disabled).toBe(false);
++  expect(updatePrediction).not.toHaveBeenCalled();
++  await Renderer.act(async()=>{await button().props.onPress();});
++  expect(updatePrediction).toHaveBeenCalledWith(622,{condition:'Clean and dry',answers:{contamination:'None known',moisture:'Dry'}});
++  const output=JSON.stringify(tree.toJSON());
++  if(fail){expect(output).toContain('Connection interrupted');expect(button().props.disabled).toBe(false);}
++  else{expect(output).toContain('Choose task: Gift wrapping');expect(output).not.toContain('PETE Bottles');expect(tree.root.findAllByProps({accessibilityLabel:'Preparation finished \u2014 check upcycling ideas'})).toHaveLength(0);}
++  await Renderer.act(()=>tree.unmount());
++});
+diff --git a/SNAPTURE_ANDROID/__tests__/ScanUpcyclingIdeas.test.tsx b/SNAPTURE_ANDROID/__tests__/ScanUpcyclingIdeas.test.tsx
+index 11ee05a..8ea315b 100644
+--- a/SNAPTURE_ANDROID/__tests__/ScanUpcyclingIdeas.test.tsx
++++ b/SNAPTURE_ANDROID/__tests__/ScanUpcyclingIdeas.test.tsx
+@@ -19,6 +19,7 @@ test('choosing a task saves a project and opens its persistent guide',async()=>{
+   let tree!:Renderer.ReactTestRenderer;
+   await Renderer.act(()=>{tree=Renderer.create(<ProjectFlowContext.Provider value={open}><ScanUpcyclingIdeas prediction={prediction}/></ProjectFlowContext.Provider>);});
+   await press(tree,'Choose task: Gift wrapping');
++  await press(tree,'Confirm project fit');
+   expect(startProject).toHaveBeenCalledWith(12,'paper_wrap');
+   expect(open).toHaveBeenCalledWith(project);
+   await Renderer.act(()=>tree.unmount());
+@@ -46,9 +47,10 @@ test('a failed project save keeps the task choices and does not navigate',async(
+   let tree!:Renderer.ReactTestRenderer;
+   await Renderer.act(()=>{tree=Renderer.create(<ProjectFlowContext.Provider value={open}><ScanUpcyclingIdeas prediction={prediction}/></ProjectFlowContext.Provider>);});
+   await press(tree,'Choose task: Gift wrapping');
++  await press(tree,'Confirm project fit');
+   expect(open).not.toHaveBeenCalled();
+   expect(JSON.stringify(tree.toJSON())).toContain('Connection lost');
+-  expect(action(tree,'Choose task: Gift wrapping').props.disabled).toBe(false);
++  expect(action(tree,'Confirm project fit').props.disabled).toBe(false);
+   await Renderer.act(()=>tree.unmount());
+ });
+ 
+diff --git a/SNAPTURE_ANDROID/__tests__/SceneResults.test.tsx b/SNAPTURE_ANDROID/__tests__/SceneResults.test.tsx
+index b88ca5f..8ba7f21 100644
+--- a/SNAPTURE_ANDROID/__tests__/SceneResults.test.tsx
++++ b/SNAPTURE_ANDROID/__tests__/SceneResults.test.tsx
+@@ -1,9 +1,9 @@
+ import React from 'react';
+ import Renderer from 'react-test-renderer';
+ import SceneResults, { containRect, QualityFeedback } from '../src/SceneResults';
+-import { getScene, type ScanScene } from '../src/api';
++import { getScene, confirmDisposalSelection, type ScanScene } from '../src/api';
+ 
+-jest.mock('../src/api', () => ({ getScene: jest.fn(), imageUrl: (uri: string) => uri }));
++jest.mock('../src/api', () => ({ getScene: jest.fn(), confirmDisposalSelection: jest.fn(), imageUrl: (uri: string) => uri }));
+ 
+ test('does not show tips when quality checks flag nothing', async () => {
+   let tree!: Renderer.ReactTestRenderer;
+@@ -69,3 +69,36 @@ test('high-confidence numbered boxes and cards highlight each other without navi
+   await press('Select item 1 card');
+   expect(tree.root.findAllByProps({ accessibilityLabel:'Select box 1' })[0].props.accessibilityState.selected).toBe(true);
+ });
++
++
++test('draws accepted object bounds in green and rejects invalid coordinates', async () => {
++  const prediction = {id:99,decision:'paper',title:'Paper',focus_box:[.2,.3,.7,.8],recognition:{status:'supported'},assessment:{material:{status:'needs_confirmation'},missing_information:[],segregation:{instructions:[]}},recommendation_choices:[]};
++  const scene = {id:99,image_url:'/image.jpg',width:200,height:200,frame:[0,0,1,1],status:'complete',single_item:{enabled:true},quality:{flags:[]},items:[{id:99,box:[.2,.3,.7,.8],name:'paper scrap',score:.9,prediction,route:{key:'review',label:'Review'},suggested_group:'recyclable'}]} as unknown as ScanScene;
++  (getScene as jest.Mock).mockResolvedValue({scene});
++  let tree!: Renderer.ReactTestRenderer;
++  await Renderer.act(async () => {tree=Renderer.create(<SceneResults historical initial={scene} onBack={jest.fn()} onRetry={jest.fn()} />);});
++  const boundary=tree.root.findAllByProps({accessibilityLabel:'Object focus boundary'}).find(node=>node.props.style?.borderColor);
++  expect(boundary?.props.style.borderColor).toBe('#176b45');
++  await Renderer.act(()=>{tree.unmount();});
++  prediction.focus_box=[0,0,2,1];
++  await Renderer.act(async () => {tree=Renderer.create(<SceneResults historical initial={scene} onBack={jest.fn()} onRetry={jest.fn()} />);});
++  expect(tree.root.findAllByProps({accessibilityLabel:'Object focus boundary'})).toHaveLength(0);
++  await Renderer.act(()=>{tree.unmount();});
++});
++
++
++test.each(['paper','cardboard','fabric_scraps','pete_bottles','hdpe_containers','coconut_shells','dry_untreated_wood_scraps'])('single %s goes directly to material check without item selection', async label => {
++  const prediction={id:41,decision:label,title:label,recognition:{status:'supported'},assessment:{material:{status:'needs_confirmation'},missing_information:[],segregation:{instructions:[]}},recommendation_choices:[]};
++  const scene={id:41,image_url:'/photo.jpg',width:200,height:200,frame:[0,0,1,1],status:'complete',single_item:{enabled:true},quality:{flags:[]},items:[{id:41,box:[.1,.1,.9,.9],name:label,score:.9,prediction,route:{key:'review',label:'Review'}}]} as unknown as ScanScene;
++  (getScene as jest.Mock).mockResolvedValue({scene});
++  (confirmDisposalSelection as jest.Mock).mockResolvedValue({scene});
++  const review=jest.fn();let tree!:Renderer.ReactTestRenderer;
++  await Renderer.act(async()=>{tree=Renderer.create(<SceneResults initial={scene} onBack={jest.fn()} onRetry={jest.fn()} onReview={review}/>);});
++  expect(JSON.stringify(tree.toJSON())).not.toContain('Tap to include this item');
++  expect(tree.root.findAllByProps({accessibilityRole:'checkbox'})).toHaveLength(0);
++  const next=tree.root.findAllByProps({accessibilityLabel:'Check material'}).find(node=>typeof node.props.onPress==='function');
++  expect(next).toBeDefined();
++  await Renderer.act(async()=>{await next!.props.onPress();});
++  expect(review).toHaveBeenCalledWith(prediction);
++  await Renderer.act(()=>tree.unmount());
++});
+diff --git a/SNAPTURE_ANDROID/__tests__/materialConditions.test.ts b/SNAPTURE_ANDROID/__tests__/materialConditions.test.ts
+new file mode 100644
+index 0000000..cac69a9
+--- /dev/null
++++ b/SNAPTURE_ANDROID/__tests__/materialConditions.test.ts
+@@ -0,0 +1,26 @@
++import {materialConditions} from '../src/materialConditions';
++import {MATERIAL_NAMES} from '../src/detectionPresentation';
++
++test.each(Object.keys(MATERIAL_NAMES))('%s has its own condition choices with stable backend codes',label=>{
++  const profile=materialConditions(label)!;
++  expect(profile).not.toBeNull();
++  expect(new Set(profile.choices.map(choice=>choice.label)).size).toBe(profile.choices.length);
++  expect(profile.choices.every(choice=>['Clean dry usable scraps','Torn or crumpled, clean and dry','Clean and dry','Needs cleaning','Damaged or cracked','Moldy or contaminated','Not sure'].includes(choice.values.condition))).toBe(true);
++  expect(profile.choices.find(choice=>choice.values.condition===(label==='paper'?'Torn or crumpled, clean and dry':['cardboard','fabric_scraps'].includes(label)?'Clean dry usable scraps':'Damaged or cracked'))).toBeDefined();
++  expect(profile.choices.find(choice=>choice.label==='Not sure about its condition')?.values.condition).toBe('Not sure');
++  expect(profile.choices.find(choice=>choice.values.contamination==='Chemical contamination')?.values.previous_contents).toBe('Chemical or cleaning product');
++});
++
++test('paper contamination does not invite washing and damage is not uncertainty',()=>{
++  const paper=materialConditions('paper')!;
++  expect(paper.choices.map(choice=>choice.label).join(' ')).not.toMatch(/needs cleaning|rinse|wash/i);
++  expect(paper.choices.find(choice=>choice.label.includes('food or grease'))?.values.condition).toBe('Moldy or contaminated');
++  expect(paper.choices.find(choice=>choice.label.startsWith('Torn'))?.values.condition).toBe('Torn or crumpled, clean and dry');
++});
++
++test('wood and fabric do not get the food-container residue question',()=>{
++  for(const label of ['dry_untreated_wood_scraps','fabric_scraps']){
++    expect(materialConditions(label)!.choices.some(choice=>choice.values.contamination==='Food residue that can be removed')).toBe(false);
++  }
++  expect(materialConditions('unsupported')).toBeNull();
++});
+diff --git a/SNAPTURE_ANDROID/__tests__/materialPreparation.test.ts b/SNAPTURE_ANDROID/__tests__/materialPreparation.test.ts
+new file mode 100644
+index 0000000..55b2e65
+--- /dev/null
++++ b/SNAPTURE_ANDROID/__tests__/materialPreparation.test.ts
+@@ -0,0 +1,28 @@
++import {materialPreparation} from '../src/materialPreparation';
++import {type Prediction} from '../src/api';
++import {MATERIAL_NAMES} from '../src/detectionPresentation';
++
++const item=(label:string,extra:Partial<Prediction>={})=>({id:3,condition:'Needs cleaning',previous_contents:'Water or beverage',
++  answers:{contamination:'None known',moisture:'Wet'},assessment:{material:{label,status:'user_selected'}},...extra} as Prediction);
++
++test.each(Object.keys(MATERIAL_NAMES))('confirmed %s has applicable preparation steps',label=>{
++  const plan=materialPreparation(item(label));expect(plan?.blocked).toBeUndefined();expect(plan?.steps.length).toBeGreaterThan(1);
++});
++test('wet paper gets drying instructions, never washing',()=>{
++  const plan=materialPreparation(item('paper'))!;
++  expect(plan.title).toBe('Dry the paper first');expect(plan.steps.join(' ')).toContain('Do not wash or soak');
++  expect(materialPreparation(item('paper',{answers:{contamination:'Food residue that can be removed',moisture:'Wet'}}))?.blocked).toBeTruthy();
++});
++test.each(['pete_bottles','hdpe_containers'])('%s never gets rinsing instructions for unknown or chemical contents',label=>{
++  for(const previous_contents of ['', 'Other / unknown','No chemical contact known','Chemical or cleaning product']){
++    expect(materialPreparation(item(label,{previous_contents}))?.blocked).toBeTruthy();
++  }
++});
++test.each(['Chemical contamination','Oil or grease','Mold or biological waste','Not sure'])('does not clear %s through the preparation shortcut',contamination=>{
++  expect(materialPreparation(item('fabric_scraps',{answers:{contamination,moisture:'Wet'}}))?.blocked).toBeTruthy();
++});
++test('does not turn an uncertain category into a confirmed one or repeat preparation for clean items',()=>{
++  const p=item('paper');p.assessment!.material.status='needs_confirmation';
++  expect(materialPreparation(p)?.blocked).toContain('Confirm');
++  expect(materialPreparation(item('paper',{condition:'Clean and dry',answers:{moisture:'Dry'}}))).toBeNull();
++});
+diff --git a/SNAPTURE_ANDROID/__tests__/projectFit.test.ts b/SNAPTURE_ANDROID/__tests__/projectFit.test.ts
+new file mode 100644
+index 0000000..23a2e25
+--- /dev/null
++++ b/SNAPTURE_ANDROID/__tests__/projectFit.test.ts
+@@ -0,0 +1,12 @@
++import {projectFit} from '../src/projectFit';
++const idea=(id:string,title='One item',summary='')=>({id,title,summary,materials:['Glue'],steps:['Make it']});
++test.each(['paper_craft','cardboard_craft','fabric_bag','pete_planter','hdpe_storage','coconut_bowl','wood_craft'])('%s gives size, quantity and tools checks',id=>{
++  const checks=projectFit(idea(id));expect(checks).toHaveLength(3);expect(checks[2]).toContain('Glue');
++});
++test('paper scraps and intact wrapping sheets have different fit requirements',()=>{
++  expect(projectFit(idea('paper_craft'))[0]).toContain('pieces');
++  expect(projectFit(idea('paper_gift_wrap'))[0]).toContain('covers your gift');
++});
++test('sets require enough items rather than assuming one item is enough',()=>{
++  expect(projectFit(idea('pete_seed_set','Seed starter set'))[1]).toContain('whole set');
++});
+diff --git a/SNAPTURE_ANDROID/src/AssessmentAdvice.tsx b/SNAPTURE_ANDROID/src/AssessmentAdvice.tsx
+index ad70d0e..73684f0 100644
+--- a/SNAPTURE_ANDROID/src/AssessmentAdvice.tsx
++++ b/SNAPTURE_ANDROID/src/AssessmentAdvice.tsx
+@@ -2,12 +2,19 @@ import React, { useState } from 'react';
+ import { Pressable, StyleSheet, Text, View } from 'react-native';
+ import { type Prediction } from './api';
+ import ScanUpcyclingIdeas from './ScanUpcyclingIdeas';
++import PreparationSteps from './PreparationSteps';
++import {materialPreparation,PREPARATION_SOURCES} from './materialPreparation';
+ import {materialCategoryName} from './detectionPresentation';
+ 
+ export function adviceSummary(prediction: Prediction) {
+   const a = prediction.assessment;
+   const hazardous = prediction.waste_identifier?.category === 'C' || prediction.previous_contents === 'Chemical or cleaning product';
+   if (hazardous) return {title:'Keep this item separate',body:'It may need special handling. Do not open, mix, burn or reuse it. Ask your barangay or CESD about collection.',kind:'caution'};
++  if (prediction.decision === 'paper' && prediction.condition === 'Torn or crumpled, clean and dry' && prediction.answers?.contamination === 'None known' && prediction.answers?.moisture === 'Dry') return {title:'Reuse the clean paper pieces',body:'Flatten usable pieces for a collage or paper mosaic. Tears and creases do not prevent these crafts. Remove staples and tape; leave out stained or moldy pieces.',kind:'ready'};
++  if (prediction.condition === 'Clean dry usable scraps' && prediction.upcycling_ideas?.length) return {title:'Use the suitable pieces',body:'Choose a scrap project above. Leave out damaged portions and check that the remaining pieces fit your design.',kind:'ready'};
++  if (prediction.condition === 'Not sure') return {title:'Check the condition first',body:'Check for moisture, stains, mold or known chemical contact. Choose Change condition when you can identify the best match. No project is ready while the condition is unknown.',kind:'caution'};
++  if (prediction.condition === 'Damaged or cracked') return {title:'Check the usable portions',body:'Damage does not change the material category. These projects need suitable pieces: cracked containers must not hold liquids, and sharp shells or splintered wood need a suitable preparation guide. Change condition if this was selected by mistake.',kind:'caution'};
++  if (prediction.condition === 'Clean and dry' && (prediction.upcycling_ideas?.length || prediction.recommendation_choices?.length)) return {title:'Choose an idea that fits',body:'Use the project choices above. Check the usable size, quantity and tools for the idea you select. You can change the condition below.',kind:'ready'};
+   if (a?.segregation.status === 'available') return {title:a.segregation.category || 'Sorting advice ready',body:'Keep this material separate. Check that your collector accepts this exact item before handing it over.',kind:'ready'};
+   if (prediction.condition === 'Needs cleaning' || prediction.answers?.moisture === 'Wet') return {title:'Set it aside for preparation',body:'Do not mix it with clean recyclables yet. Only clean or dry it if its contents are known and the item-specific instructions say it is safe.',kind:'caution'};
+   if (prediction.condition === 'Moldy or contaminated' || ['Oil or grease','Mold or biological waste','Chemical contamination'].includes(String(prediction.answers?.contamination))) return {title:'Keep contaminated material separate',body:'Do not reuse it or mix it with clean recyclables. Ask your barangay or CESD for the right collection route.',kind:'caution'};
+@@ -16,17 +23,18 @@ export function adviceSummary(prediction: Prediction) {
+   return {title:'No checked local rule yet',body:'SNAPTURE does not have a checked local sorting rule for this item yet. Keep it separate for now and ask your barangay or CESD. You do not need to answer more questions.',kind:'review'};
+ }
+ 
+-export default function AssessmentAdvice({prediction, saved, onEdit, onDone, onRetry, onReuse, onSaveProject, busy}: {
++export default function AssessmentAdvice({prediction, saved, onEdit, onDone, onRetry, onReuse, onSaveProject, busy, onPreparationComplete}: {
+   prediction:Prediction; saved:boolean; onEdit:()=>void; onDone:()=>void; onRetry:()=>void; onReuse:()=>void;
+-  onSaveProject:(id:string,title:string)=>void; busy:boolean;
++  onSaveProject:(id:string,title:string)=>void; busy:boolean;onPreparationComplete?:()=>void;
+ }) {
+   const [details,setDetails] = useState(false);
+-  const summary = adviceSummary(prediction);
++  const preparation=materialPreparation(prediction);
++  const summary = preparation ? {title:preparation.title,body:preparation.blocked || 'Complete the preparation steps below, then check suitable upcycling ideas.',kind:'caution'} : adviceSummary(prediction);
+   const a = prediction.assessment;
+   const canExplore = Boolean(a?.quick_check?.has_reviewed_projects && summary.kind !== 'caution');
+   return <>
+     <Text style={s.small}>Item: {materialCategoryName(prediction)}</Text>
+-    <ScanUpcyclingIdeas key={prediction.id} prediction={prediction}/>
++    {!preparation?<ScanUpcyclingIdeas key={prediction.id} prediction={prediction}/>:null}
+     {saved ? <Text accessibilityLiveRegion="polite" style={s.saved}>Your answers are saved. Here is what to do next.</Text> : null}
+     <View style={[s.card,summary.kind === 'ready' ? s.ready : s.caution]}>
+       <Text accessibilityRole="header" style={s.title}>{summary.title}</Text>
+@@ -35,20 +43,22 @@ export default function AssessmentAdvice({prediction, saved, onEdit, onDone, onR
+       {a?.safety?.instructions.map(line=><Text key={line} style={s.body}>{line}</Text>)}
+       <Text style={s.small}>Based on the photo and your answers, not a safety certification.</Text>
+     </View>
++    {preparation?<PreparationSteps key={`${prediction.id}-${prediction.condition}-${String(prediction.answers?.moisture)}-${String(prediction.answers?.contamination)}`} plan={preparation} busy={busy} onComplete={onPreparationComplete} onEdit={onEdit}/>:null}
+     <Pressable accessibilityRole="button" accessibilityLabel="Done with this item" disabled={busy} onPress={onDone} style={s.button}><Text style={s.buttonText}>Done</Text></Pressable>
+-    <Pressable accessibilityRole="button" accessibilityLabel="Change my answers" disabled={busy} onPress={onEdit}><Text style={s.link}>Change my answers</Text></Pressable>
+-    {(prediction.recommendation_choices || []).map(project=><View key={project.id} style={s.card}>
++    <Pressable accessibilityRole="button" accessibilityLabel="Change my answers" disabled={busy} onPress={onEdit}><Text style={s.link}>Change condition</Text></Pressable>
++    {(!preparation ? prediction.recommendation_choices || [] : []).map(project=><View key={project.id} style={s.card}>
+       <Text style={s.title}>{project.title}</Text><Text style={s.body}>{project.summary}</Text>
+       <Text style={s.small}>{project.safety_note}</Text>
+       <Pressable accessibilityRole="button" accessibilityLabel="Save this project" disabled={busy} onPress={()=>onSaveProject(project.id,project.title)} style={s.button}><Text style={s.buttonText}>Save this project</Text></Pressable>
+     </View>)}
+-    {!prediction.recommendation_choices?.length ? <View style={s.card}><Text style={s.title}>Want to reuse it?</Text>
++    {!preparation && !prediction.recommendation_choices?.length && !prediction.upcycling_ideas?.length ? <View style={s.card}><Text style={s.title}>Want to reuse it?</Text>
+       <Text style={s.body}>{canExplore ? 'Optional: check a few extra details to see whether a reviewed project fits. Sorting advice does not require a project.' : 'No reviewed project is ready for this item. You can finish this check without answering more questions.'}</Text>
+       {canExplore ? <Pressable accessibilityRole="button" accessibilityLabel="Check reuse options" disabled={busy} onPress={onReuse}><Text style={s.link}>Check reuse options</Text></Pressable> : null}
+     </View> : null}
+     <Pressable accessibilityRole="button" accessibilityLabel="Scan another item" disabled={busy} onPress={onRetry}><Text style={s.link}>Scan another item</Text></Pressable>
+     <Pressable accessibilityRole="button" accessibilityState={{expanded:details}} onPress={()=>setDetails(value=>!value)}><Text style={s.link}>{details ? 'Hide sources and details' : 'Sources and details'}</Text></Pressable>
+     {details ? <View style={s.card}>
++      {preparation?PREPARATION_SOURCES.map(source=><Text key={source.url} style={s.small}>{source.name}{'\n'}{source.url}</Text>):null}
+       <Text style={s.small}>{prediction.input_method === 'manual' ? 'Material selected manually; not an AI prediction.' : `Model score: ${Math.round(prediction.confidence*100)}%. This is not measured accuracy.`}</Text>
+       <Text style={s.body}>{a?.segregation.explanation}</Text>
+       {a?.segregation.sources?.map(source=><Text key={source.key} style={s.small}>{source.source}{'\n'}{source.review_note}</Text>)}
+diff --git a/SNAPTURE_ANDROID/src/AssessmentScreen.tsx b/SNAPTURE_ANDROID/src/AssessmentScreen.tsx
+index 068638d..fd36715 100644
+--- a/SNAPTURE_ANDROID/src/AssessmentScreen.tsx
++++ b/SNAPTURE_ANDROID/src/AssessmentScreen.tsx
+@@ -3,6 +3,8 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View
+ import { contributeIdentification, createManualPrediction, getAssessmentQuestions, imageUrl, selectRecommendation, updatePrediction, type Assessment, type AssessmentQuestion, type Prediction } from './api';
+ import { useSuccessAlert } from './SuccessAlertDialog';
+ import AssessmentAdvice from './AssessmentAdvice';
++import {materialConditions} from './materialConditions';
++import {materialPreparation} from './materialPreparation';
+ 
+ import { MATERIAL_NAMES } from './detectionPresentation';
+ export { MATERIAL_NAMES } from './detectionPresentation';
+@@ -92,6 +94,16 @@ export default function AssessmentScreen({prediction,onChange,onBack,onSaved,onR
+     setCurrent(result.prediction);onChange(result.prediction);setAnswers({});setCatalog(fromPrediction(result.prediction));setSaved(true);setView('advice');
+     // The advice itself is the confirmation: no extra OK tap or unchanged form.
+   });
++  const completePreparation=()=>run(async()=>{
++    if(!current)return;
++    const plan=materialPreparation(current);
++    if(!plan || plan.blocked)return;
++    const id=current.id;
++    const result=await updatePrediction(id,{condition:'Clean and dry',answers:{contamination:'None known',moisture:'Dry'}});
++    if(!mounted.current || activeId.current!==id)return;
++    setCurrent(result.prediction);onChange(result.prediction);setAnswers({});
++    setCatalog(fromPrediction(result.prediction));setSaved(true);setView('advice');
++  });
+   const saveProject=(id:string,title:string)=>run(async()=>{
+     if(!current)return;
+     const result=await selectRecommendation(current.id,id);
+@@ -116,20 +128,13 @@ export default function AssessmentScreen({prediction,onChange,onBack,onSaved,onR
+   const useCombinedCondition=supported;
+   const ids=reuse ? catalog.quick_check?.project_question_ids : catalog.quick_check?.sorting_question_ids;
+   const questions=catalog.questions.filter(q=>q.id!=='material_confirmation' && q.id!=='paper_surface' &&
+-    (q.id!=='previous_contents' || !useCombinedCondition) &&
++    (q.id!=='previous_contents' || !useCombinedCondition || plastic && value('condition')==='Needs cleaning') &&
+     (q.id!=='reported_category' || more) && (more || !ids || ids.includes(q.id)));
+   const presetsVisible=Boolean(current?.recognition && supported) || questions.some(q=>['condition','contamination','moisture'].includes(q.id)) ||
+     (useCombinedCondition && Boolean(ids?.includes('previous_contents')));
+-  const otherQuestions=questions.filter(q=>more || !['condition','contamination','moisture'].includes(q.id));
+-  const conditionPresets = useCombinedCondition ? [
+-    {...CONDITION_PRESETS[0], label:'Clean and dry, with no known chemical contact',
+-      values:{...CONDITION_PRESETS[0].values,previous_contents:'No chemical contact known'}},
+-    ...CONDITION_PRESETS.slice(1),
+-    {label:'Known contact with a chemical or cleaning product', values:{
+-      condition:'Moldy or contaminated',contamination:'Chemical contamination',
+-      moisture:'Not sure',previous_contents:'Chemical or cleaning product',
+-    }},
+-  ] : CONDITION_PRESETS;
++  const otherQuestions=questions.filter(q=>!['condition','contamination','moisture'].includes(q.id));
++  const conditionProfile=materialConditions(effectiveLabel);
++  const conditionPresets=conditionProfile?.choices || CONDITION_PRESETS;
+   const highConfidence=current?.assessment?.material.status==='model_high_confidence' && !chosen;
+   const confirmed=Boolean(highConfidence || current?.assessment?.material.status==='user_selected' && !chosen || chosen && chosen!=='Not sure');
+   const materialName=MATERIAL_NAMES[effectiveLabel];
+@@ -146,7 +151,7 @@ export default function AssessmentScreen({prediction,onChange,onBack,onSaved,onR
+       <Text style={s.body}>Choose a material you know. Manual selection does not count as an AI prediction.</Text>
+       {Object.entries(MATERIAL_NAMES).map(([label,name])=><Button key={label} title={name} disabled={busy} onPress={()=>run(async()=>{const result=await createManualPrediction(label);if(mounted.current)onChange(result.prediction);})} />)}
+     </>:view==='advice'?<>
+-      <AssessmentAdvice prediction={current} saved={saved} busy={busy} onDone={onBack} onRetry={onRetry} onEdit={()=>{setView('check');setReuse(false);}} onReuse={()=>{setReuse(true);setView('check');}} onSaveProject={saveProject} />
++      <AssessmentAdvice prediction={current} saved={saved} busy={busy} onDone={onBack} onRetry={onRetry} onEdit={()=>{setView('check');setReuse(false);}} onReuse={()=>{setReuse(true);setView('check');}} onSaveProject={saveProject} onPreparationComplete={completePreparation} />
+       {current.image_url?<Pressable accessibilityRole="button" disabled={busy} onPress={contribute}><Text style={s.source}>{contribution?`Research review: ${contribution} · Withdraw contribution`:'Optional: contribute this image for human research review'}</Text></Pressable>:null}
+     </>:<>
+       <Text style={s.body}>{reuse?'Only the extra details needed for a reviewed project are shown. You can skip this and keep your sorting advice.':'Check what matters for sorting. It is okay to choose Not sure; we will show a safe next action.'}</Text>
+@@ -162,7 +167,7 @@ export default function AssessmentScreen({prediction,onChange,onBack,onSaved,onR
+         }} style={[s.choice,chosen===option && s.selected]}><Text style={s.body}>{MATERIAL_NAMES[option] || option}</Text></Pressable>)}</View>:null}
+       </View>
+       {loading?<Text accessibilityLiveRegion="polite" style={s.small}>Loading the checks for this material…</Text>:loadError?<><Text accessibilityRole="alert" style={s.error}>{loadError}</Text><Button title="Retry material checks" secondary onPress={()=>setReload(old=>old+1)}/></>:<>
+-        {presetsVisible?<View style={s.card}><Text style={s.heading}>What condition is it in?</Text><Text style={s.small}>{useCombinedCondition?'Choose the best match. Report known chemical contact even if the item looks clean.':'One choice covers visible residue and wet/dry condition.'}</Text>{conditionPresets.map(preset=><Pressable key={preset.label} accessibilityRole="radio" accessibilityLabel={preset.label} accessibilityState={{checked:Object.entries(preset.values).every(([key,answer])=>value(key)===answer)}} disabled={busy} onPress={()=>setAnswers(old=>({...old,...preset.values}))} style={[s.choice,Object.entries(preset.values).every(([key,answer])=>value(key)===answer) && s.selected]}><Text style={s.body}>{preset.label}</Text></Pressable>)}</View>:null}
++        {presetsVisible?<View style={s.card}><Text style={s.heading}>{conditionProfile?.title || 'What condition is it in?'}</Text><Text style={s.small}>{useCombinedCondition?'Choose the best match. Report known chemical contact even if the item looks clean.':'One choice covers visible residue and wet/dry condition.'}</Text>{conditionPresets.map(preset=><Pressable key={preset.label} accessibilityRole="radio" accessibilityLabel={preset.label} accessibilityState={{checked:Object.entries(preset.values).every(([key,answer])=>value(key)===answer)}} disabled={busy} onPress={()=>setAnswers(old=>({...old,...preset.values}))} style={[s.choice,Object.entries(preset.values).every(([key,answer])=>value(key)===answer) && s.selected]}><Text style={s.body}>{preset.label}</Text></Pressable>)}</View>:null}
+         {otherQuestions.map(question=><View key={question.id} style={s.card}><Text style={s.heading}>{question.label}{question.required?'':' (optional)'}</Text>{question.options.map(option=><Pressable key={option} accessibilityRole="radio" accessibilityLabel={`${question.id}: ${option}`} accessibilityState={{checked:value(question.id)===option}} disabled={busy} onPress={()=>setAnswers(old=>({...old,[question.id]:option}))} style={[s.choice,value(question.id)===option && s.selected]}><Text style={s.body}>{question.id==='reported_category'?CATEGORY_NAMES[option] || option:MATERIAL_NAMES[option] || option}</Text></Pressable>)}</View>)}
+         {projectOnly?<><Text style={s.heading}>How many items will you use?</Text><TextInput accessibilityLabel="Item quantity" keyboardType="number-pad" value={quantity} onChangeText={setQuantity} placeholder="Enter the actual quantity" style={s.input}/><Text style={s.small}>Enter a whole number of 1 or more for this optional project check.</Text></>:null}
+         {confirmed && !catalog.quick_check?.has_sorting_rule && catalog.quick_check?<Text style={s.small}>There is no checked local rule for this material yet. You can view the next action without filling in extra details.</Text>:null}
+diff --git a/SNAPTURE_ANDROID/src/PreparationSteps.tsx b/SNAPTURE_ANDROID/src/PreparationSteps.tsx
+new file mode 100644
+index 0000000..7eef930
+--- /dev/null
++++ b/SNAPTURE_ANDROID/src/PreparationSteps.tsx
+@@ -0,0 +1,28 @@
++import React,{useState} from 'react';
++import {Pressable,Text,View,StyleSheet} from 'react-native';
++import {type PreparationPlan} from './materialPreparation';
++
++export default function PreparationSteps({plan,busy,onComplete,onEdit}:{plan:PreparationPlan;busy:boolean;onComplete?:()=>void;onEdit:()=>void}){
++  const [reviewing,setReviewing]=useState(false);
++  if(plan.blocked)return <View style={s.card}><Text style={s.title}>{plan.title}</Text><Text style={s.body}>{plan.blocked}</Text>
++    <Pressable accessibilityRole="button" onPress={onEdit} disabled={busy}><Text style={s.link}>Check item details</Text></Pressable></View>;
++  return <View style={s.card}><Text style={s.title}>{plan.title}</Text>
++    {!reviewing?<>
++      {plan.steps.map((step,index)=><Text key={step} style={[s.body,s.step]}>{index+1}. {step}</Text>)}
++      <Pressable accessibilityRole="button" accessibilityLabel="Preparation finished" disabled={busy} onPress={()=>setReviewing(true)} style={s.button}><Text style={s.buttonText}>Preparation finished</Text></Pressable>
++    </>:<>
++      <Text style={s.title}>Is it ready now?</Text>
++      <Text style={s.body}>Is the usable material clean, completely dry and free of mold or known chemical contamination? If you found damage, update its condition so we can match suitable projects.</Text>
++      {onComplete?<Pressable accessibilityRole="button" accessibilityLabel="Confirm preparation readiness" disabled={busy} onPress={onComplete} style={[s.button,busy && s.disabled]}>
++        <Text style={s.buttonText}>{busy?'Checking...':'Yes - show suitable ideas'}</Text></Pressable>:null}
++      <Pressable accessibilityRole="button" accessibilityLabel="Not ready yet" disabled={busy} onPress={()=>setReviewing(false)}><Text style={s.link}>Not yet - review preparation</Text></Pressable>
++      <Pressable accessibilityRole="button" accessibilityLabel="Correct preparation condition" disabled={busy} onPress={onEdit}><Text style={s.link}>Change condition</Text></Pressable>
++    </>}
++
++  </View>;
++}
++const s=StyleSheet.create({card:{padding:16,borderRadius:16,borderWidth:1,borderColor:'#dce9df',backgroundColor:'#fff',marginTop:16},
++  title:{fontSize:20,fontWeight:'700',color:'#143f30',marginBottom:8},body:{fontSize:15,lineHeight:22,color:'#35483e'},
++  step:{paddingVertical:12,minHeight:48},small:{fontSize:12,lineHeight:18,color:'#57645d',marginTop:8},
++  button:{backgroundColor:'#176b45',padding:15,borderRadius:12,marginTop:16},buttonText:{fontWeight:'700',color:'#fff',textAlign:'center'},
++  disabled:{opacity:.5},link:{color:'#176b45',fontWeight:'700',paddingVertical:14}});
+diff --git a/SNAPTURE_ANDROID/src/SceneResults.tsx b/SNAPTURE_ANDROID/src/SceneResults.tsx
+index bfc18be..347359f 100644
+--- a/SNAPTURE_ANDROID/src/SceneResults.tsx
++++ b/SNAPTURE_ANDROID/src/SceneResults.tsx
+@@ -103,7 +103,10 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
+   const single = activeItems.length === 1;
+   const singleFrame=Boolean(scene.single_item?.enabled);
+   const focusItem=singleFrame && single && activeItems[0].prediction.focus_box?.length===4 ? activeItems[0] : undefined;
+-  const focusBox=focusItem?.prediction.focus_box;
++  const proposedFocusBox=focusItem?.prediction.focus_box;
++  const focusBox=proposedFocusBox && proposedFocusBox.every(Number.isFinite) &&
++    proposedFocusBox.every(value=>value>=0 && value<=1) &&
++    proposedFocusBox[2]>proposedFocusBox[0] && proposedFocusBox[3]>proposedFocusBox[1] ? proposedFocusBox : undefined;
+   const reviewItem = single && activeItems[0].prediction.recognition?.status==='needs_review' ? activeItems[0] : undefined;
+   const suggestedCategory = reviewItem?.prediction.recognition?.suggested_label;
+   const unsupportedOnly = scene.status==='complete' && !reviewItem && activeItems.every(item=>sceneItemTitle(item)==='Unsupported');
+@@ -115,7 +118,7 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
+   const visibleItems=scene.items.filter(item=>!suppressed(item) && (single || !needsReview(item) || showUncertain || discardIds.includes(item.id)));
+   // Opening the review list must never turn a weak guess back into a photo box.
+   const eligible = scene.items.filter(item=>sceneItemTitle(item)!=='Unsupported' && canDraw(item) && item.display_box!==false && !needsReview(item) && !suppressed(item) && item.identification?.object_prediction.source!=='whole_image_classifier');
+-  const drawn = focusItem ? [] : eligible;
++  const drawn = focusBox ? [] : eligible;
+   const stageHeight = single ? 280 : 360;
+   const rect = containRect(scene.width,scene.height,photoWidth,stageHeight);
+   const chooseBox = (item: SceneItem) => {
+@@ -168,13 +171,13 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
+     {!unsupportedOnly?<Text style={s.small}>{phase==='selection'?(highConfidence?'Continue to check the item condition.':'Check the suggested category before using guidance.'):'Follow the suggested next step.'}</Text>:null}
+     <View onLayout={event => { photoY.current = event.nativeEvent.layout.y; setPhotoWidth(event.nativeEvent.layout.width); }} style={[s.photo,{height:stageHeight}]}>
+       {scene.image_url && !photoError?<Image source={{ uri:imageUrl(scene.image_url) }} onError={()=>setPhotoError(true)} accessibilityLabel={singleFrame?'Scanned area inside border':'Original scanned photo'} resizeMode="contain" style={StyleSheet.absoluteFill} />:<Text style={s.missingPhoto}>The photo is unavailable or privacy processing is not ready. Saved item results are still shown below.</Text>}
+-      {focusBox && scene.image_url && !photoError?<View pointerEvents="none" accessibilityLabel="Object focus boundary" style={{position:'absolute',borderWidth:3,borderColor:'#0088ff',left:rect.x+focusBox[0]*rect.width,top:rect.y+focusBox[1]*rect.height,width:(focusBox[2]-focusBox[0])*rect.width,height:(focusBox[3]-focusBox[1])*rect.height}}/>:null}
++      {focusBox && scene.image_url && !photoError?<View pointerEvents="none" accessibilityLabel="Object focus boundary" style={{position:'absolute',borderWidth:3,borderColor:'#176b45',left:rect.x+focusBox[0]*rect.width,top:rect.y+focusBox[1]*rect.height,width:(focusBox[2]-focusBox[0])*rect.width,height:(focusBox[3]-focusBox[1])*rect.height}}/>:null}
+       {scene.image_url && !photoError?drawn.map(item => {
+         const color = OBJECT_COLORS[(numbers.get(item.id)!-1)%OBJECT_COLORS.length];
+         const left=rect.x+item.box[0]*rect.width, top=rect.y+item.box[1]*rect.height;
+         return <React.Fragment key={item.id}>
+-          <Pressable disabled={confirming} accessibilityRole={phase==='selection'?'checkbox':'button'} accessibilityLabel={`Select box ${numbers.get(item.id)}`} accessibilityState={{selected:selected===item.id,checked:discardIds.includes(item.id)}} onPress={() => chooseBox(item)} style={[s.box,(phase==='selection'?discardIds.includes(item.id):selected===item.id) && s.selectedBox,{left,top,width:(item.box[2]-item.box[0])*rect.width,height:(item.box[3]-item.box[1])*rect.height,borderColor:color}]} />
+-          <Pressable disabled={confirming} accessibilityRole="button" accessibilityLabel={`Select item badge ${numbers.get(item.id)}`} hitSlop={8} onPress={() => chooseBox(item)} style={[s.numberBadge,{left:Math.min(photoWidth-32,Math.max(0,left)),top:Math.min(stageHeight-32,Math.max(0,top)),backgroundColor:color}]}><Text style={s.numberText}>{numbers.get(item.id)}{phase==='selection' && discardIds.includes(item.id)?'✓':''}</Text></Pressable>
++          <Pressable disabled={confirming} accessibilityRole={phase==='selection' && !recommendationItem?'checkbox':'button'} accessibilityLabel={`Select box ${numbers.get(item.id)}`} accessibilityState={{selected:selected===item.id,checked:discardIds.includes(item.id)}} onPress={() => recommendationItem ? showPhoto(item) : chooseBox(item)} style={[s.box,(phase==='selection'?discardIds.includes(item.id):selected===item.id) && s.selectedBox,{left,top,width:(item.box[2]-item.box[0])*rect.width,height:(item.box[3]-item.box[1])*rect.height,borderColor:color}]} />
++          <Pressable disabled={confirming} accessibilityRole="button" accessibilityLabel={`Select item badge ${numbers.get(item.id)}`} hitSlop={8} onPress={() => recommendationItem ? showPhoto(item) : chooseBox(item)} style={[s.numberBadge,{left:Math.min(photoWidth-32,Math.max(0,left)),top:Math.min(stageHeight-32,Math.max(0,top)),backgroundColor:color}]}><Text style={s.numberText}>{numbers.get(item.id)}{phase==='selection' && discardIds.includes(item.id)?'✓':''}</Text></Pressable>
+         </React.Fragment>;
+       }):null}
+     </View>
+@@ -189,10 +192,13 @@ export default function SceneResults({ initial, onBack, onReview, onRetry, onOpe
+     {!unsupportedOnly && !reviewItem && scene.items.length ? <Text accessibilityRole="header" style={s.itemsTitle}>Category result</Text> : null}
+     {!unsupportedOnly && !single && phase==='selection' && uncertainCount?<><Action title={`${showUncertain?'Hide':'Show'} uncertain suggestions (${uncertainCount})`} secondary disabled={confirming} onPress={()=>setShowUncertain(value=>!value)}/><Text style={s.small}>Review-only guesses are not counted as matched objects and are not drawn on the photo.</Text></>:null}
+     {!unsupportedOnly && !reviewItem && phase==='selection'?<View pointerEvents={confirming?'none':'auto'}>{[...visibleItems].sort((a,b)=>a.id-b.id).map(item=><View key={item.id} onLayout={event=>{cardY.current[item.id]=event.nativeEvent.layout.y;}}>
+-      <DisposalObjectRow item={item} number={numbers.get(item.id)!} color={OBJECT_COLORS[(numbers.get(item.id)!-1)%OBJECT_COLORS.length]} checked={discardIds.includes(item.id)}
++      {recommendationItem?.id===item.id?<View style={s.card}>
++        <Text style={s.heading}>{sceneItemTitle(item)}</Text>
++        <Text style={s.body}>{highConfidence?'Continue to check its condition.':'Continue to check the suggested material.'}</Text>
++      </View>:<DisposalObjectRow item={item} number={numbers.get(item.id)!} color={OBJECT_COLORS[(numbers.get(item.id)!-1)%OBJECT_COLORS.length]} checked={discardIds.includes(item.id)}
+         condition={itemConditions[item.id] || 'Not sure'}
+         onCondition={singleFrame?undefined:condition=>{edited.current=true;setItemConditions(old=>({...old,[item.id]:condition}));}}
+-        onToggle={()=>chooseBox(item)} onDetails={()=>showPhoto(item)}/>
++        onToggle={()=>chooseBox(item)} onDetails={()=>showPhoto(item)}/>}
+     </View>)}</View>:null}
+     {!unsupportedOnly && !reviewItem && phase==='handling'?[...scene.items].filter(item=>discardIds.includes(item.id)).sort((a,b)=>a.id-b.id).map(item=>{
+       const group=itemGroup(item);
+diff --git a/SNAPTURE_ANDROID/src/UpcyclingIdeaChoices.tsx b/SNAPTURE_ANDROID/src/UpcyclingIdeaChoices.tsx
+index 22e6720..cd26e84 100644
+--- a/SNAPTURE_ANDROID/src/UpcyclingIdeaChoices.tsx
++++ b/SNAPTURE_ANDROID/src/UpcyclingIdeaChoices.tsx
+@@ -1,4 +1,5 @@
+-import React from 'react';
++import React, {useState} from 'react';
++import {projectFit} from './projectFit';
+ import {Pressable,StyleSheet,Text,View} from 'react-native';
+ import type {Recommendation} from './api';
+ 
+@@ -7,6 +8,7 @@ export type IdeaChoice=Recommendation & {existing_project_id?:number;existing_pr
+ export default function UpcyclingIdeaChoices({material,ideas,onChoose,selectedId,busyId='',error='',changing=false}:{
+   material:string;ideas:IdeaChoice[];onChoose?:((id:string)=>void);selectedId?:string;busyId?:string;error?:string;changing?:boolean;
+ }) {
++  const [checking,setChecking]=useState('');
+   return <View style={s.section}>
+     <Text accessibilityRole="header" style={s.heading}>Upcycling ideas for {material}</Text>
+     <Text style={s.note}>Ideas for clean, suitable material. Check its condition and previous contents before starting.</Text>
+@@ -17,7 +19,14 @@ export default function UpcyclingIdeaChoices({material,ideas,onChoose,selectedId
+       return <View key={idea.id} style={s.card}>
+         <Text style={s.title}>{idea.title}</Text><Text style={s.body}>{idea.summary}</Text>
+         {changing && idea.existing_project_id && !selected?<Text style={s.note}>Already saved for this item. Its progress will be kept.</Text>:null}
+-        {onChoose?<Pressable accessibilityRole="button" accessibilityLabel={selected?`Current idea: ${idea.title}`:`Choose task: ${idea.title}`} accessibilityState={{selected}} disabled={selected || Boolean(busyId)} onPress={()=>onChoose(idea.id)} style={[s.action,(selected || Boolean(busyId)) && s.disabled]}><Text style={s.actionText}>{label}</Text></Pressable>:null}
++        {checking===idea.id?<View>
++          <Text style={s.title}>Check project fit</Text>
++          <Text style={s.note}>A photo cannot measure actual size or how much usable material you have. Check before starting.</Text>
++          {projectFit(idea).map(line=><Text key={line} style={s.body}>{'\u2022 '}{line}</Text>)}
++          <Pressable accessibilityRole="button" accessibilityLabel="Confirm project fit" disabled={Boolean(busyId)} onPress={()=>onChoose?.(idea.id)} style={s.action}><Text style={s.actionText}>It fits my material - start project</Text></Pressable>
++          <Pressable accessibilityRole="button" accessibilityLabel="Choose a different idea" onPress={()=>setChecking('')}><Text style={s.note}>Not a fit - choose another idea</Text></Pressable>
++        </View>:null}
++        {onChoose && checking!==idea.id?<Pressable accessibilityRole="button" accessibilityLabel={selected?`Current idea: ${idea.title}`:`Choose task: ${idea.title}`} accessibilityState={{selected}} disabled={selected || Boolean(busyId)} onPress={()=>{if(changing && idea.existing_project_id)onChoose(idea.id);else setChecking(idea.id);}} style={[s.action,(selected || Boolean(busyId)) && s.disabled]}><Text style={s.actionText}>{label}</Text></Pressable>:null}
+       </View>;
+     })}
+   </View>;
+diff --git a/SNAPTURE_ANDROID/src/api.ts b/SNAPTURE_ANDROID/src/api.ts
+index 60cc27c..e72c583 100644
+--- a/SNAPTURE_ANDROID/src/api.ts
++++ b/SNAPTURE_ANDROID/src/api.ts
+@@ -1,7 +1,7 @@
+ import AsyncStorage from '@react-native-async-storage/async-storage';
+ 
+ // The physical-phone prototype reaches the computer through `adb reverse`.
+-// Run `adb reverse tcp:8000 tcp:8000` while the USB debugging cable is attached.
++// Run `adb reverse tcp:8000 tcp:8000` after connecting through USB or wireless debugging.
+ // Use 10.0.2.2 instead when running on the Android emulator.
+ export const API_BASE_URL = 'http://127.0.0.1:8000/api';
+ const TOKEN_KEY = 'snapture_api_token';
+@@ -12,7 +12,7 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
+   try {
+     return await fetch(url, { ...options, signal: controller.signal });
+   } catch {
+-    throw new Error(controller.signal.aborted?'The server took too long to respond. Please try again.':'Cannot connect to the SNAPTURE server. Keep the USB cable connected and restore the phone connection on the PC. Make sure the backend is running.');
++    throw new Error(controller.signal.aborted?'The server took too long to respond. Please try again.':'Cannot connect to the SNAPTURE server. Make sure the backend is running. For Wi-Fi debugging, keep the phone and PC on the same Wi-Fi and reconnect wireless debugging on the PC. For USB debugging, check the cable connection.');
+   } finally {
+     clearTimeout(timeout);
+   }
+diff --git a/SNAPTURE_ANDROID/src/materialConditions.ts b/SNAPTURE_ANDROID/src/materialConditions.ts
+new file mode 100644
+index 0000000..c8591b7
+--- /dev/null
++++ b/SNAPTURE_ANDROID/src/materialConditions.ts
+@@ -0,0 +1,47 @@
++export type ConditionChoice={label:string;values:Record<string,string>};
++const values=(condition:string,contamination:string,moisture:string):Record<string,string>=>({condition,contamination,moisture});
++const clean={...values('Clean and dry','None known','Dry'),previous_contents:'No chemical contact known'};
++const wet=values('Needs cleaning','None known','Wet');
++const damaged=values('Damaged or cracked','None known','Dry');
++const residue=values('Needs cleaning','Food residue that can be removed','Not sure');
++const dirty=values('Moldy or contaminated','Oil or grease','Not sure');
++const mold=values('Moldy or contaminated','Mold or biological waste','Not sure');
++const chemical={...values('Moldy or contaminated','Chemical contamination','Not sure'),previous_contents:'Chemical or cleaning product'};
++const unknown=values('Not sure','Not sure','Not sure');
++const profiles:Record<string,{title:string;choices:ConditionChoice[]}>= {
++  paper:{title:'What condition is the paper in?',choices:[
++    {label:'Clean and dry paper',values:clean},{label:'Wet, but no stains or residue',values:wet},
++    {label:'Torn or crumpled, but clean and dry',values:{...clean,condition:'Torn or crumpled, clean and dry'}},
++    {label:'Paper with food or grease stains',values:dirty},{label:'Paper with mold',values:mold}]},
++  cardboard:{title:'What condition is the cardboard in?',choices:[
++    {label:'Clean and dry cardboard',values:clean},{label:'Wet cardboard, without food or grease',values:wet},
++    {label:'Torn or crushed cardboard, but clean and dry',values:{...clean,condition:'Clean dry usable scraps'}},
++    {label:'Cardboard with food or grease stains',values:dirty},{label:'Cardboard with mold',values:mold}]},
++  pete_bottles:{title:'What condition is the PETE bottle in?',choices:[
++    {label:'Empty, clean and dry bottle',values:clean},{label:'Empty bottle, still wet inside',values:wet},
++    {label:'Bottle with food or drink residue',values:residue},{label:'Cracked or damaged bottle',values:damaged}]},
++  hdpe_containers:{title:'What condition is the HDPE container in?',choices:[
++    {label:'Empty, clean and dry container',values:clean},{label:'Empty container, still wet inside',values:wet},
++    {label:'Container with food or drink residue',values:residue},{label:'Cracked or leaking container',values:damaged}]},
++  fabric_scraps:{title:'What condition is the fabric in?',choices:[
++    {label:'Clean and dry fabric',values:clean},{label:'Wet fabric, without stains',values:wet},
++    {label:'Torn or frayed fabric, but clean and dry',values:{...clean,condition:'Clean dry usable scraps'}},
++    {label:'Fabric with oil or grease stains',values:dirty},{label:'Fabric with mold',values:mold}]},
++  coconut_shells:{title:'What condition is the coconut shell in?',choices:[
++    {label:'Clean and dry shell, without coconut flesh',values:clean},{label:'Clean shell, still wet',values:wet},
++    {label:'Shell with coconut flesh or food residue',values:residue},{label:'Cracked shell or sharp broken pieces',values:damaged},
++    {label:'Shell with mold',values:mold}]},
++  dry_untreated_wood_scraps:{title:'What condition is the wood in?',choices:[
++    {label:'Clean and dry wood',values:clean},{label:'Damp wood',values:wet},
++    {label:'Split or splintered wood',values:damaged},{label:'Wood with mold or rot',values:mold}]},
++};
++
++export function materialConditions(label:string):{title:string;choices:ConditionChoice[]}|null{
++  const profile=profiles[label];
++  if(!profile)return null;
++  // Preserve backend condition codes; wording does not certify material history,
++  // remove project suitability checks, or turn torn material into a clean project.
++  return {title:profile.title,choices:[...profile.choices,
++    {label:'Known contact with a chemical or cleaning product',values:chemical},
++    {label:'Not sure about its condition',values:unknown}]};
++}
+diff --git a/SNAPTURE_ANDROID/src/materialPreparation.ts b/SNAPTURE_ANDROID/src/materialPreparation.ts
+new file mode 100644
+index 0000000..469e0b9
+--- /dev/null
++++ b/SNAPTURE_ANDROID/src/materialPreparation.ts
+@@ -0,0 +1,59 @@
++import {type Prediction} from './api';
++
++export type PreparationPlan={title:string;steps:string[];blocked?:string};
++const drying=['Place it on a clean, dry surface with good airflow.',
++  'Let it air-dry completely. Do not use a flame or strong heat.',
++  'Check again. Stop if you notice mold, stains, damage or an unusual smell.'];
++
++export function materialPreparation(p:Prediction):PreparationPlan|null{
++  if(p.condition!=='Needs cleaning' && p.answers?.moisture!=='Wet')return null;
++  const label=p.assessment?.material.label;
++  const contamination=p.answers?.contamination;
++  const block=(reason:string):PreparationPlan=>({title:'Check before preparing',steps:[],blocked:reason});
++  if(p.waste_identifier?.category==='C' || p.previous_contents==='Chemical or cleaning product' ||
++    ['Chemical contamination','Oil or grease','Mold or biological waste'].includes(String(contamination))){
++    return block('Keep this item separate. Cleaning does not make chemical, mold or grease contamination safe for these projects. Ask your barangay or CESD about handling.');
++  }
++  if(!['user_selected','model_high_confidence'].includes(String(p.assessment?.material.status))){
++    return block('Confirm the material before following preparation instructions.');
++  }
++  if(!['None known','Food residue that can be removed'].includes(String(contamination)) || p.previous_contents==='Other / unknown'){
++    return block('Choose whether this is only wet or has food residue. If its contents or contamination are unknown, do not wash or reuse it yet.');
++  }
++  if(label==='paper' || label==='cardboard'){
++    if(contamination!=='None known' || p.answers?.moisture!=='Wet')return block('Do not wash paper or cardboard with food or grease stains. Keep it separate from clean paper and check local collection instructions.');
++    return {title:label==='paper'?'Dry the paper first':'Dry the cardboard first',steps:[
++      'Separate the sheets or open the cardboard gently. Do not wash or soak it.',...drying]};
++  }
++  if(label==='pete_bottles' || label==='hdpe_containers'){
++    if(!['Water or beverage','Food or oil'].includes(p.previous_contents || '')){
++      return block('Check what the container originally held. Choose its previous contents in your item details; only a known food or drink container gets rinsing instructions.');
++    }
++    return {title:'Prepare the container',steps:[
++      'Empty the remaining food or drink. Stop if the container is cracked or leaking.',
++      'Remove food residue and rinse with clean water. Do not mix cleaning chemicals.',
++      'Let it drain and air-dry completely. Check that no residue remains.']};
++  }
++  if(label==='fabric_scraps')return {title:'Prepare the fabric',steps:[
++    'Check its care label. If washing is needed, follow those instructions; stop if the cleaning method is unknown.',
++    'For fabric that is only wet and otherwise clean, hang or lay it out to air-dry.',
++    'Check that it is fully dry, clean and free of mold before continuing.']};
++  if(label==='coconut_shells')return {title:'Prepare the coconut shell',steps:[
++    'Check for sharp broken edges or mold. Stop if either is present.',
++    'Gently remove loose coconut flesh with a soft brush and rinse with clean water. Do not cut or force it.',
++    'Air-dry completely and check that no flesh or residue remains.']};
++  if(label==='dry_untreated_wood_scraps'){
++    if(contamination!=='None known')return block('Do not wash or sand wood with unknown stains or treatment. Check its history before preparing it.');
++    return {title:'Dry the wood first',steps:[
++      'Check for nails, sharp splinters, mold and rot. Stop if any are present.',
++      'Place the wood in a sheltered, well-ventilated area and allow it to air-dry.',
++      'Check that it is dry. Treatment history must still be checked before a project is offered.']};
++  }
++  return block('This material has no preparation guide. Check the category before continuing.');
++}
++
++export const PREPARATION_SOURCES=[
++  {name:'US EPA: preparing common recyclables',url:'https://www.epa.gov/recycle/how-do-i-recycle-common-recyclables'},
++  {name:'US EPA: recycling questions (clean, dry paper)',url:'https://www.epa.gov/recycle/frequent-questions-recycling'},
++  {name:'US EPA: mold and porous materials',url:'https://www.epa.gov/mold/brief-guide-mold-moisture-and-your-home'},
++];
+diff --git a/SNAPTURE_ANDROID/src/projectFit.ts b/SNAPTURE_ANDROID/src/projectFit.ts
+new file mode 100644
+index 0000000..9698164
+--- /dev/null
++++ b/SNAPTURE_ANDROID/src/projectFit.ts
+@@ -0,0 +1,18 @@
++import type {Recommendation} from './api';
++
++/** Practical checks, not dimensions inferred from a camera image. */
++export function projectFit(idea:Recommendation):string[] {
++  const id=idea.id;
++  const size=id==='paper_craft'?'The clean paper pieces cover the collage or mosaic you want to make.'
++    :id==='paper_gift_wrap'?'One usable sheet covers your gift with enough overlap for folding.'
++    :id==='paper_organizer'?'The sheets are large and firm enough to fold the tray you want.'
++    :id.startsWith('cardboard')?'The usable cardboard pieces fit your planned panels or templates.'
++    :id.startsWith('fabric')?'The usable fabric covers your pattern, including space for seams or ties.'
++    :id.startsWith('pete') || id.startsWith('hdpe')?'The container opening, capacity and shape fit the planned use.'
++    :id.startsWith('coconut')?'The shell or shell pieces are large enough for the chosen design.'
++    :id.startsWith('wood')?'The usable wood pieces meet your planned length, width and thickness.'
++    :'The usable pieces fit the size and shape of the project you want to make.';
++  return [size,
++    /set|several|multiple/i.test(idea.title+' '+idea.summary)?'You have enough usable items for the whole set. If not, make one smaller item or choose another idea.':'You have enough usable material for one finished item; do not count stained or unusable portions.',
++    'You have the listed tools and extra materials: '+idea.materials.join(', ')+'.'];
++}
+diff --git a/SNAPTURE_BACKEND/core/assessment.py b/SNAPTURE_BACKEND/core/assessment.py
+index b113df2..d61887c 100644
+--- a/SNAPTURE_BACKEND/core/assessment.py
++++ b/SNAPTURE_BACKEND/core/assessment.py
+@@ -13,7 +13,7 @@ WOOD = ["Known untreated and free of paint, mold and hardware", "Paint, treatmen
+ def question_schema(label):
+     from .waste_taxonomy import CONTAMINATION, MOISTURE, OTHER_MATERIALS, CATEGORY_NAMES
+     fields = [
+-        {"id": "condition", "label": "What is the current condition?", "options": CONDITIONS, "required": True},
++        {"id": "condition", "label": "What is the current condition?", "options": CONDITIONS + (["Torn or crumpled, clean and dry"] if label == "paper" else ["Clean dry usable scraps"] if label in {"cardboard", "fabric_scraps"} else []), "required": True},
+         {"id": "previous_contents", "label": "What do you know about its previous contents or contact with chemicals?", "options": CONTENTS, "required": True},
+     ]
+     if label in PLASTICS:
+diff --git a/SNAPTURE_BACKEND/core/recommendations.py b/SNAPTURE_BACKEND/core/recommendations.py
+index 36761cc..af48da6 100644
+--- a/SNAPTURE_BACKEND/core/recommendations.py
++++ b/SNAPTURE_BACKEND/core/recommendations.py
+@@ -54,6 +54,15 @@ def build_recommendations(
+     """Return multiple choices and add context without claiming safety certification."""
+ 
+     options = [dict(item) for item in CATALOG.get(label, [])]
++    if condition == "Torn or crumpled, clean and dry":
++        options = [item for item in options if label == "paper" and item["id"] == "paper_craft"]
++        for item in options:
++            item.update(summary="Use clean, dry paper pieces for a collage or paper mosaic.",
++                        materials=["Clean, dry paper pieces", "Non-toxic glue", "Backing sheet"],
++                        steps=["Remove staples, tape and any stained pieces.", "Flatten usable pieces and arrange a collage or mosaic.", "Glue the pieces onto a backing sheet and let it dry."])
++    if condition == "Clean dry usable scraps":
++        allowed = {"cardboard": {"cardboard_craft"}, "fabric_scraps": {"fabric_cleaning_cloth", "fabric_patchwork"}}
++        options = [item for item in options if item["id"] in allowed.get(label, set())]
+     if quantity and quantity > 1:
+         quantity_note = f"Designed to use several items (you entered {quantity})."
+     elif quantity == 1:
+diff --git a/SNAPTURE_BACKEND/core/scan_ideas.py b/SNAPTURE_BACKEND/core/scan_ideas.py
+index 6fb625a..4678f13 100644
+--- a/SNAPTURE_BACKEND/core/scan_ideas.py
++++ b/SNAPTURE_BACKEND/core/scan_ideas.py
+@@ -12,13 +12,20 @@ def scan_ideas(record):
+     if label not in SCOPE_LABELS or (not confirmed and record.confidence < record.threshold):
+         return []
+     if (special_kind(record) or record.previous_contents == 'Chemical or cleaning product'
+-            or record.condition in {'Moldy or contaminated', 'Damaged or cracked'}
++            or record.condition in {'Moldy or contaminated', 'Damaged or cracked', 'Needs cleaning', 'Not sure'}
++            or answers.get('moisture') == 'Wet'
+             or answers.get('contamination') in {'Oil or grease', 'Mold or biological waste', 'Chemical contamination'}
+             or answers.get('other_material') == 'Battery / electronic item'
+             or answers.get('reported_category') in {'A', 'B2', 'C'}):
+         return []
+     if label == 'dry_untreated_wood_scraps' and answers.get('wood_treatment') in {'Paint, treatment, nails, or mold', 'Yes'}:
+         return []
++    if record.condition == 'Torn or crumpled, clean and dry':
++        if label != 'paper' or answers.get('contamination') != 'None known' or answers.get('moisture') != 'Dry':
++            return []
++    if record.condition == 'Clean dry usable scraps':
++        if label not in {'cardboard', 'fabric_scraps'} or answers.get('contamination') != 'None known' or answers.get('moisture') != 'Dry':
++            return []
+     return [
+         {**idea, 'basis':'educational_catalog', 'material':label}
+         for idea in build_recommendations(label, record.quantity, record.condition,
+diff --git a/SNAPTURE_BACKEND/core/test_scan_ideas.py b/SNAPTURE_BACKEND/core/test_scan_ideas.py
+index 69d6824..4262e9f 100644
+--- a/SNAPTURE_BACKEND/core/test_scan_ideas.py
++++ b/SNAPTURE_BACKEND/core/test_scan_ideas.py
+@@ -52,3 +52,30 @@ class ScanIdeasTests(TestCase):
+         expected=_serialize(record,saved=True)['upcycling_ideas']
+         with patch('core.scan_ideas.build_recommendations',side_effect=AssertionError('Do not rewrite saved results')):
+             self.assertEqual(_serialize(record,saved=True)['upcycling_ideas'],expected)
++
++    def test_clean_torn_paper_only_offers_scrap_crafts_and_preserves_condition(self):
++        record=self.record(condition='Torn or crumpled, clean and dry', previous_contents='No chemical contact known',
++                           answers={'user_confirmed_material':'paper','contamination':'None known','moisture':'Dry'})
++        refresh(record);record.save();record.refresh_from_db()
++        self.assertEqual([idea['id'] for idea in _serialize(record,saved=True)['upcycling_ideas']],['paper_craft'])
++        self.assertEqual(record.condition,'Torn or crumpled, clean and dry')
++
++    def test_torn_paper_state_does_not_bypass_other_material_or_contamination_checks(self):
++        for changes in ({'decision':'hdpe_containers'}, {'condition':'Damaged or cracked'},
++                        {'previous_contents':'Chemical or cleaning product'},
++                        {'answers':{'contamination':'Oil or grease','moisture':'Dry'}},
++                        {'answers':{'contamination':'None known','moisture':'Wet'}}):
++            values=dict(condition='Torn or crumpled, clean and dry',
++                        answers={'contamination':'None known','moisture':'Dry'})
++            values.update(changes)
++            self.assertEqual(scan_ideas(self.record(**values)),[])
++
++    def test_usable_cardboard_and_fabric_scraps_offer_only_piece_projects(self):
++        for label, expected in [('cardboard',['cardboard_craft']), ('fabric_scraps',['fabric_cleaning_cloth','fabric_patchwork'])]:
++            record=self.record(decision=label, model_class=label, condition='Clean dry usable scraps',
++                               answers={'contamination':'None known','moisture':'Dry'})
++            self.assertEqual([idea['id'] for idea in scan_ideas(record)],expected)
++
++    def test_preparation_and_unknown_conditions_do_not_offer_projects_early(self):
++        for changes in ({'condition':'Needs cleaning'}, {'condition':'Not sure'}, {'answers':{'moisture':'Wet'}}):
++            self.assertEqual(scan_ideas(self.record(**changes)),[])
+diff --git a/SNAPTURE_BACKEND/predictions/image_quality.py b/SNAPTURE_BACKEND/predictions/image_quality.py
+index e1906eb..41c4d26 100644
+--- a/SNAPTURE_BACKEND/predictions/image_quality.py
++++ b/SNAPTURE_BACKEND/predictions/image_quality.py
+@@ -4,6 +4,18 @@ import numpy as np
+ from PIL import Image, ImageOps
+ 
+ 
++def localized_box(metadata):
++    """Return only measured, accepted detector bounds, never crop padding."""
++    if metadata.get('object_source') == 'whole_image_classifier' or metadata.get('detection_filter', {}).get('status') != 'accepted':
++        return None
++    box = metadata.get('localized_box')
++    if not isinstance(box, (list, tuple)) or len(box) != 4:
++        return None
++    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 <= v <= 1 for v in box):
++        return None
++    return list(box) if box[0] < box[2] and box[1] < box[3] else None
++
++
+ def oriented_image(data):
+     from io import BytesIO
+     with Image.open(BytesIO(data)) as image:
+@@ -36,6 +48,7 @@ def frame_bounds(image, frame=None):
+ 
+ 
+ def quality_report(image, boxes=(), single=False):
++    image = ImageOps.exif_transpose(image).convert('RGB')
+     small = image.copy()
+     small.thumbnail((640, 640))
+     gray = np.asarray(small.convert('L'), dtype=np.float32)
+@@ -43,12 +56,18 @@ def quality_report(image, boxes=(), single=False):
+     lap = -4*gray[1:-1,1:-1]+gray[:-2,1:-1]+gray[2:,1:-1]+gray[1:-1,:-2]+gray[1:-1,2:]
+     sharpness = float(lap.var())
+     flags = []
++    if min(image.size) < 160:
++        flags.append({'code':'low_resolution', 'message':'This image is small. Take a higher-resolution photo so material details are visible.'})
++    # A white sheet alone is not evidence of overexposure. Require both a
++    # clipped majority and remaining scene contrast before suggesting a retake.
++    if contrast > 14 and float((gray >= 250).mean()) > .7:
++        flags.append({'code':'overexposed', 'message':'Much of this photo is very bright and may have lost detail. Reduce glare or flash if the item is unclear.'})
+     if mean < 48 and float((gray < 60).mean()) > .65:
+         flags.append({'code':'dark', 'message':'This photo appears dark. Add light or try flash, then retake it.'})
+     elif contrast > 14 and sharpness < 14:
+         flags.append({'code':'blur', 'message':'Detail appears soft. Hold the camera steady, tap to focus and retake if the item is unclear.'})
+     if single and len(boxes) > 1:
+-        flags.append({'code':'multiple_items','message':'Several items were detected. Use mixed-items mode or photograph one item separately.'})
++        flags.append({'code':'multiple_items','message':'Several items were detected. Photograph one main item more closely.'})
+     if any(min(box[0],box[1],1-box[2],1-box[3]) < .012 for box in boxes):
+         flags.append({'code':'edge_item','message':'A detected item touches the guide edge and may be cut off. Leave a little space around it.'})
+     if len(boxes) > 8:
+@@ -61,5 +80,5 @@ def quality_report(image, boxes=(), single=False):
+         background = outside[:,:-1]
+         if background.mean() > .3 and background.any() and edges[background].mean() > .3:
+             flags.append({'code':'busy_background','message':'The background has many edges. Try a plainer surface if items were missed or confused.'})
+-    return {'version':'heuristics-v1','flags':flags,'metrics':{'brightness':round(mean,1),'contrast':round(contrast,1),'laplacian_variance':round(sharpness,1)},
++    return {'version':'heuristics-v2','flags':flags,'metrics':{'brightness':round(mean,1),'contrast':round(contrast,1),'laplacian_variance':round(sharpness,1)},
+             'limitations':'Heuristic checks can miss blur, clutter, hidden objects or cut-off items. No warning is not a guarantee of image quality.'}
+diff --git a/SNAPTURE_BACKEND/predictions/material_classifier.py b/SNAPTURE_BACKEND/predictions/material_classifier.py
+index 6666aeb..58e4f95 100644
+--- a/SNAPTURE_BACKEND/predictions/material_classifier.py
++++ b/SNAPTURE_BACKEND/predictions/material_classifier.py
+@@ -1,5 +1,6 @@
+ """Material evidence from the selected dataset-trained checkpoint, not OWL queries."""
+ from io import BytesIO
++from PIL import ImageOps
+ 
+ from core.materials import SCOPE_LABELS
+ from core.ml_service import predict_image
+@@ -30,7 +31,9 @@ def high_confidence_material(row, material):
+ 
+ def classify_material(image):
+     encoded = BytesIO()
+-    image.convert('RGB').save(encoded, format='PNG')
++    # Correct orientation before encoding: PNG conversion otherwise discards
++    # the camera EXIF tag before the model gets a chance to apply it.
++    ImageOps.exif_transpose(image).convert('RGB').save(encoded, format='PNG')
+     result = predict_image(encoded.getvalue())
+     decision = result['decision'] if result['decision'] in SCOPE_LABELS else 'unknown_unsupported'
+     return {
+diff --git a/SNAPTURE_BACKEND/predictions/project_views.py b/SNAPTURE_BACKEND/predictions/project_views.py
+index dd2695a..1741759 100644
+--- a/SNAPTURE_BACKEND/predictions/project_views.py
++++ b/SNAPTURE_BACKEND/predictions/project_views.py
+@@ -70,7 +70,7 @@ def _project_choices(record, allow_catalog):
+             return []
+     choices = record.recommendation_choices
+     action = record.image_quality.get('item_action')
+-    if allow_catalog and (not action or action == 'recover' and record.condition == 'Clean and dry'):
++    if allow_catalog and (not action or action == 'recover' and record.condition in {'Clean and dry', 'Torn or crumpled, clean and dry', 'Clean dry usable scraps'}):
+         choices = [*choices, *record.assessment['upcycling'].get('suggested_ideas', [])]
+     if action in {'keep', 'discard'}:
+         return []
+diff --git a/SNAPTURE_BACKEND/predictions/scene_detector.py b/SNAPTURE_BACKEND/predictions/scene_detector.py
+index 51f32d3..40e1367 100644
+--- a/SNAPTURE_BACKEND/predictions/scene_detector.py
++++ b/SNAPTURE_BACKEND/predictions/scene_detector.py
+@@ -2,6 +2,7 @@
+ from pathlib import Path
+ from threading import Lock
+ from django.conf import settings
++from PIL import ImageOps
+ 
+ MODEL_DIR = Path(settings.SNAPTURE_ML_DIR) / 'models' / 'owlvit-base-patch32'
+ PROMPTS = [
+@@ -197,6 +198,8 @@ def person_context(outputs):
+ 
+ def detect(image, tiled=False):
+     global _model, _processor
++    # Match the classifier's orientation/RGB contract for direct callers too.
++    image = ImageOps.exif_transpose(image).convert('RGB')
+     if not available():
+         raise RuntimeError('The local detector is not installed. Choose a material manually or ask the administrator to install it.')
+     import os
+diff --git a/SNAPTURE_BACKEND/predictions/scene_views.py b/SNAPTURE_BACKEND/predictions/scene_views.py
+index 6b35155..b083e9a 100644
+--- a/SNAPTURE_BACKEND/predictions/scene_views.py
++++ b/SNAPTURE_BACKEND/predictions/scene_views.py
+@@ -236,6 +236,7 @@ def scenes(request):
+                                    'detection_filter':{'version':scene_detector.FILTER_VERSION,'status':row['detection_status'],
+                                                        'reason':row['detection_reason'] if row['detection_status']=='review' else ''},
+                                    'object_source':row.get('source', 'model'),
++                                   'localized_box':bx if row['detection_status']=='accepted' and row.get('source')!='whole_image_classifier' else None,
+                                    'classification_crop':[crop_box[0]/focused.width,crop_box[1]/focused.height,
+                                                           crop_box[2]/focused.width,crop_box[3]/focused.height],
+                                    'high_confidence_material':high_confidence_material(row, material) if single and len(rows) == 1 else None,
+diff --git a/SNAPTURE_BACKEND/predictions/test_phase1.py b/SNAPTURE_BACKEND/predictions/test_phase1.py
+new file mode 100644
+index 0000000..d4de77a
+--- /dev/null
++++ b/SNAPTURE_BACKEND/predictions/test_phase1.py
+@@ -0,0 +1,41 @@
++from io import BytesIO
++from unittest.mock import patch
++
++import numpy as np
++from django.test import SimpleTestCase
++from PIL import Image
++
++from .image_quality import localized_box, oriented_image, quality_report
++from .material_classifier import classify_material
++
++
++class PhaseOneTests(SimpleTestCase):
++    def test_actual_bounds_are_separate_from_padded_classifier_crop(self):
++        metadata = {'object_source':'model', 'detection_filter':{'status':'accepted'},
++                    'localized_box':[.2,.3,.7,.8], 'classification_crop':[.1,.2,.8,.9]}
++        self.assertEqual(localized_box(metadata), [.2,.3,.7,.8])
++        for status in ('review','duplicate','excluded'):
++            self.assertIsNone(localized_box({**metadata,'detection_filter':{'status':status}}))
++        self.assertIsNone(localized_box({**metadata,'object_source':'whole_image_classifier'}))
++        self.assertIsNone(localized_box({'classification_crop':[0,0,1,1]}))
++        for box in ([0,0,float('nan'),1],[-.1,0,1,1],[.8,0,.2,1],[0,0,2,1]):
++            self.assertIsNone(localized_box({**metadata,'localized_box':box}))
++
++    def test_quality_signals_are_conditional(self):
++        self.assertEqual(quality_report(Image.new('RGB',(320,320),'white'))['flags'], [])
++        self.assertIn('low_resolution', [f['code'] for f in quality_report(Image.new('RGB',(96,96)))['flags']])
++        bright=Image.new('RGB',(320,320),'white');bright.paste('black',(0,0,32,320))
++        self.assertIn('overexposed',[f['code'] for f in quality_report(bright)['flags']])
++        self.assertIn('dark',[f['code'] for f in quality_report(Image.new('RGB',(320,320),'black'))['flags']])
++
++    @patch('predictions.material_classifier.predict_image')
++    def test_exif_and_rgb_match_direct_and_material_paths(self, predict):
++        image=Image.new('RGB',(160,240),'red');image.paste('blue',(0,0,80,240))
++        image.getexif()[274]=6
++        raw=BytesIO();image.save(raw,format='JPEG',exif=image.getexif())
++        predict.return_value={'decision':'paper','model_class':'paper','confidence':.9,'threshold':.8,'model_version':'test'}
++        with Image.open(BytesIO(raw.getvalue())) as original:
++            classify_material(original)
++        actual=oriented_image(predict.call_args.args[0]);expected=oriented_image(raw.getvalue())
++        self.assertEqual(actual.size,(240,160))
++        np.testing.assert_array_equal(np.asarray(actual),np.asarray(expected))
+diff --git a/SNAPTURE_BACKEND/predictions/test_preparation_progress.py b/SNAPTURE_BACKEND/predictions/test_preparation_progress.py
+new file mode 100644
+index 0000000..54f71f0
+--- /dev/null
++++ b/SNAPTURE_BACKEND/predictions/test_preparation_progress.py
+@@ -0,0 +1,40 @@
++import json
++from django.test import TestCase
++from core.assessment import refresh
++from .models import PredictionRecord
++from .test_scenes import SceneApiTests
++
++
++class PreparationPersistenceTests(TestCase):
++    setUp=SceneApiTests.setUp
++
++    def record(self,label='paper',contents='No chemical contact known'):
++        record=PredictionRecord(user=self.user,decision=label,title=label,
++            model_class='manual_selection',input_method='manual',confidence=0,
++            model_version='manual',condition='Needs cleaning',previous_contents=contents,
++            answers={'user_confirmed_material':label,'contamination':'None known','moisture':'Wet'})
++        refresh(record);record.save();return record
++
++    def test_preparation_updates_and_reopens_only_its_own_saved_scan(self):
++        paper=self.record();fabric=self.record('fabric_scraps')
++        response=self.client.patch(f'/api/predictions/{paper.id}/',json.dumps({
++            'condition':'Clean and dry','answers':{'contamination':'None known','moisture':'Dry'}}),
++            content_type='application/json',**self.auth)
++        self.assertEqual(response.status_code,200)
++        paper.refresh_from_db();fabric.refresh_from_db()
++        self.assertEqual((paper.decision,paper.condition,paper.answers['moisture']),('paper','Clean and dry','Dry'))
++        self.assertEqual(fabric.condition,'Needs cleaning')
++        reopened=self.client.get(f'/api/predictions/{paper.id}/?history=1',**self.auth)
++        self.assertEqual(reopened.status_code,200)
++        self.assertEqual(reopened.json()['prediction']['condition'],'Clean and dry')
++        self.assertEqual(reopened.json()['prediction']['id'],paper.id)
++
++    def test_clean_report_does_not_clear_known_chemical_history(self):
++        record=self.record('hdpe_containers','Chemical or cleaning product')
++        response=self.client.patch(f'/api/predictions/{record.id}/',json.dumps({
++            'condition':'Clean and dry','answers':{'contamination':'None known','moisture':'Dry'}}),
++            content_type='application/json',**self.auth)
++        self.assertEqual(response.status_code,200)
++        record.refresh_from_db()
++        self.assertEqual(record.previous_contents,'Chemical or cleaning product')
++        self.assertEqual(response.json()['prediction']['upcycling_ideas'],[])
+diff --git a/SNAPTURE_BACKEND/predictions/test_scenes.py b/SNAPTURE_BACKEND/predictions/test_scenes.py
+index 15cf1b2..5642315 100644
+--- a/SNAPTURE_BACKEND/predictions/test_scenes.py
++++ b/SNAPTURE_BACKEND/predictions/test_scenes.py
+@@ -18,7 +18,7 @@ from .scene_views import routing
+ class QualityTests(TestCase):
+     def test_darkness_only_when_flagged(self):
+         self.assertIn('dark',[row['code'] for row in quality_report(Image.new('RGB',(100,100),'black'))['flags']])
+-        self.assertEqual(quality_report(Image.new('RGB',(100,100),'white'))['flags'],[])
++        self.assertEqual(quality_report(Image.new('RGB',(320,320),'white'))['flags'],[])
+ 
+     def test_softness_crowding_and_cutoff_are_conditional(self):
+         rng = np.random.default_rng(42)
+diff --git a/SNAPTURE_BACKEND/predictions/test_single_item_frame.py b/SNAPTURE_BACKEND/predictions/test_single_item_frame.py
+index 8f0b20c..2cee570 100644
+--- a/SNAPTURE_BACKEND/predictions/test_single_item_frame.py
++++ b/SNAPTURE_BACKEND/predictions/test_single_item_frame.py
+@@ -39,6 +39,9 @@ class SingleItemFrameTests(TestCase):
+         self.assertEqual(focused.getpixel((0,0)),(0,255,0))
+         self.assertEqual(focused.getpixel((149,149)),(0,255,0))
+         result = response.json()['scene']
++        self.assertEqual(result['items'][0]['prediction']['focus_box'], PAPER['box'])
++        record = PredictionRecord.objects.get()
++        self.assertNotEqual(record.image_quality['classification_crop'], PAPER['box'])
+         self.assertEqual((result['width'],result['height']),(150,150))
+         self.assertEqual(result['frame'],[0,0,1,1])
+         self.assertTrue(result['single_item']['enabled'])
+diff --git a/SNAPTURE_BACKEND/predictions/views.py b/SNAPTURE_BACKEND/predictions/views.py
+index c45e8a6..34c7b35 100644
+--- a/SNAPTURE_BACKEND/predictions/views.py
++++ b/SNAPTURE_BACKEND/predictions/views.py
+@@ -17,7 +17,7 @@ from core.assessment import assess, confirm_material, refresh
+ from django.utils import timezone
+ 
+ from .models import PredictionRecord
+-from .image_quality import oriented_image, quality_report
++from .image_quality import oriented_image, quality_report, localized_box
+ from .photo_privacy import privacy_copy, jpeg_bytes
+ 
+ 
+@@ -112,7 +112,9 @@ def _serialize(record, saved=False):
+     return {
+         "id": record.id,
+         "image_url": record.image.url if record.image else None,
+-        "focus_box": (record.image_quality or {}).get('classification_crop') if (record.image_quality or {}).get('object_source') != 'whole_image_classifier' else None,
++        # The classifier crop includes context padding; it is not object bounds.
++        # Historical records without actual localization must not invent a box.
++        "focus_box": localized_box(record.image_quality or {}),
+         "scene_id": scene.id if scene else None,
+         "original_image_url": scene.image.url if scene and scene.image else (record.image.url if record.image else None),
+         "saved_assessment_available": has_snapshot,
+diff --git a/SNAPTURE_ML/scripts/test_scope_inference.py b/SNAPTURE_ML/scripts/test_scope_inference.py
+index 6e2d8d3..55531d7 100644
+--- a/SNAPTURE_ML/scripts/test_scope_inference.py
++++ b/SNAPTURE_ML/scripts/test_scope_inference.py
+@@ -9,6 +9,15 @@ from scripts.inference import ModelPredictor, SCOPE_CLASSES
+ 
+ 
+ class ScopeInferenceTests(unittest.TestCase):
++    def test_preprocessing_keeps_raw_rgb_range_and_configured_dimensions(self):
++        predictor = ModelPredictor.__new__(ModelPredictor)
++        predictor.image_size = (8, 12)
++        image = Image.new('RGBA', (30, 50), (255, 0, 128, 255))
++        result = predictor._prepare_image(image)
++        self.assertEqual(result.shape, (1, 8, 12, 3))
++        self.assertEqual(result.dtype, np.float32)
++        np.testing.assert_array_equal(result[0, 0, 0], [255, 0, 128])
++
+     def predictor(self, label, confidence):
+         predictor = ModelPredictor.__new__(ModelPredictor)
+         predictor.labels = [label, "paper" if label != "paper" else "cardboard"]
+diff --git a/docs/CHANGES_2026-11-19.md b/docs/CHANGES_2026-11-19.md
+new file mode 100644
+index 0000000..de495a0
+--- /dev/null
++++ b/docs/CHANGES_2026-11-19.md
+@@ -0,0 +1,110 @@
++# SNAPTURE change record - 19 November 2026
++
++Branch: `feature/camera-condition-flow-2026-11-19`
++Base: `NewFEATURES`, commit `167acfba`.
++Status: development snapshot; not a fully passing release.
++
++## Camera and recognition
++
++The existing local OWL-ViT detector and seven-category MobileNetV2 classifier are retained. No model retraining, weight replacement or confidence-policy relaxation is included.
++
++- Added conditional low-resolution and possible overexposure checks; plain white paper is not automatically treated as overexposure.
++- Standardized EXIF orientation and RGB conversion at detector and classifier entry points. Model-specific resizing and normalization remain unchanged.
++- Stored accepted detector localization separately from the padded classification crop. The UI draws a green box only for valid accepted localization coordinates.
++- Removed an extra selection tap for the single-item material-check flow. Multiple-item selection remains available where already supported.
++- Updated network failure wording to cover both USB and wireless debugging.
++
++See [Camera Phase 1](../PHASE1_CAMERA.md) for architecture and preprocessing details.
++
++## Condition and preparation flow
++
++1. Identify the supported category; preserve existing uncertainty and confirmation policies.
++2. Ask a condition question with wording appropriate to that category.
++3. Clean, dry items can show available suitable ideas, with an option to change condition.
++4. Items needing preparation show material-specific instructions. Paper/cardboard drying does not use bottle-washing instructions.
++5. Preparation finished opens one readiness question. Only a successful save updates the same scan to clean/dry; failed requests preserve the readiness screen for retry.
++6. Not ready returns to preparation. Change condition returns to item details.
++7. Mold, chemical contamination, unknown condition and generic damage receive an explanation rather than a generic bin message.
++
++Material identity is independent of condition. Preparation does not clear the recorded previous contents or certify safety. Plastic rinsing requires known food/drink contents; treatment history still matters for wood.
++
++## Torn material and project fit
++
++- Clean, dry torn/crumpled paper has a distinct condition and offers paper collage/mosaic rather than projects requiring a whole sheet.
++- Clean, dry usable cardboard scraps offer craft templates; fabric scraps offer cleaning cloth/patchwork choices.
++- Generic cracked containers, sharp shell pieces and splintered wood are not automatically unlocked for reuse.
++- Wet, needs-cleaning and unknown-condition records do not receive educational project suggestions prematurely.
++- Choosing a new idea opens a project-fit check for usable size/shape, amount and tools. Users may choose another idea. Opening an existing saved project retains its progress.
++- Size/quantity checks are user-reported practical checks, not camera measurements or numerically calibrated project requirements. The backend does not independently verify those dimensions.
++- Historical assessments retain their saved snapshot. Existing scans may require an explicit condition update to receive the new suggestions.
++
++## Verification on this branch
++
++| Check | Result |
++|---|---|
++| Full Android Jest suite | 187 passed, 20 failed; 29 suites passed, 10 failed |
++| TypeScript, `npx tsc --noEmit` | Passed |
++| Targeted Django tests below | 70 passed |
++| ML scope inference unit tests | 8 passed |
++| Physical-phone visual acceptance | Not performed for this branch snapshot |
++| Real-photo accuracy evaluation | Not performed; no new accuracy claim |
++
++Commands:
++
++```powershell
++# From SNAPTURE_ANDROID
++npm.cmd test -- --runInBand
++npx.cmd tsc --noEmit
++# From repository root, using SNAPTURE_ML/.venv/Scripts/python.exe
++python SNAPTURE_BACKEND/manage.py test core.test_assessment core.test_scan_ideas predictions.test_phase1 predictions.test_single_item_frame predictions.test_scenes predictions.test_preparation_progress --noinput --verbosity 0
++# From SNAPTURE_ML
++python -m unittest scripts.test_scope_inference -q
++```
++
++The full frontend run failed in CatalogProjectFlow, ScanUpcyclingIdeas, TextilePresentation, SavedScanReview, DetectionAccordion, IdentifierUX, ChangeProjectIdea, CaptureGuide, ItemActionAdvice and AuthNetwork. Failures include missing expected controls/navigation and changed text expectations. These have not all been diagnosed; they must not be dismissed as harmless or all attributed to pre-existing failures. Resolve them and test the flow on a physical phone before release.
++
++Local detailed test logs are in `.run-logs/branch-frontend-tests.log` and `.run-logs/branch-backend-tests.log`; raw logs are not published because they may contain local activity details.
++
++## Changes to review next
++
++- Resolve the full frontend suite failures.
++- Test all seven categories on the phone, including preparation retry, Change condition, project fit and history restoration.
++- Validate project-specific sizes/quantities and suitability with the domain consultant. Review generic damaged materials individually; do not equate physical damage with contamination.
++- Evaluate recognition independently on held-out phone photos. Downloaded datasets alone do not retrain the active model.
++
++## Files included in this branch change
++
++- `PHASE1_CAMERA.md`
++- `SNAPTURE_ANDROID/__tests__/AssessmentScreen.test.tsx`
++- `SNAPTURE_ANDROID/__tests__/PreparationSteps.test.tsx`
++- `SNAPTURE_ANDROID/__tests__/QuickAssessment.test.tsx`
++- `SNAPTURE_ANDROID/__tests__/ScanUpcyclingIdeas.test.tsx`
++- `SNAPTURE_ANDROID/__tests__/SceneResults.test.tsx`
++- `SNAPTURE_ANDROID/__tests__/materialConditions.test.ts`
++- `SNAPTURE_ANDROID/__tests__/materialPreparation.test.ts`
++- `SNAPTURE_ANDROID/__tests__/projectFit.test.ts`
++- `SNAPTURE_ANDROID/src/AssessmentAdvice.tsx`
++- `SNAPTURE_ANDROID/src/AssessmentScreen.tsx`
++- `SNAPTURE_ANDROID/src/PreparationSteps.tsx`
++- `SNAPTURE_ANDROID/src/SceneResults.tsx`
++- `SNAPTURE_ANDROID/src/UpcyclingIdeaChoices.tsx`
++- `SNAPTURE_ANDROID/src/api.ts`
++- `SNAPTURE_ANDROID/src/materialConditions.ts`
++- `SNAPTURE_ANDROID/src/materialPreparation.ts`
++- `SNAPTURE_ANDROID/src/projectFit.ts`
++- `SNAPTURE_BACKEND/core/assessment.py`
++- `SNAPTURE_BACKEND/core/recommendations.py`
++- `SNAPTURE_BACKEND/core/scan_ideas.py`
++- `SNAPTURE_BACKEND/core/test_scan_ideas.py`
++- `SNAPTURE_BACKEND/predictions/image_quality.py`
++- `SNAPTURE_BACKEND/predictions/material_classifier.py`
++- `SNAPTURE_BACKEND/predictions/project_views.py`
++- `SNAPTURE_BACKEND/predictions/scene_detector.py`
++- `SNAPTURE_BACKEND/predictions/scene_views.py`
++- `SNAPTURE_BACKEND/predictions/test_phase1.py`
++- `SNAPTURE_BACKEND/predictions/test_preparation_progress.py`
++- `SNAPTURE_BACKEND/predictions/test_scenes.py`
++- `SNAPTURE_BACKEND/predictions/test_single_item_frame.py`
++- `SNAPTURE_BACKEND/predictions/views.py`
++- `SNAPTURE_ML/scripts/test_scope_inference.py`
++- `docs/CHANGES_2026-11-19.md` (this document)

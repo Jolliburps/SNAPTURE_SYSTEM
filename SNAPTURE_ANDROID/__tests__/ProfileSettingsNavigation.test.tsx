@@ -29,10 +29,29 @@ test('only the upper-right settings shortcut remains and duplicate taps are igno
   expect(tree.root.findAllByProps({accessibilityLabel:'Open profile settings'})).toHaveLength(0);
   expect(tree.root.findAllByProps({accessibilityLabel:'Open account settings'})).toHaveLength(0);
   expect(JSON.stringify(tree.toJSON())).not.toContain('Name, profile picture, and account information');
-  expect(JSON.stringify(tree.toJSON())).toContain('SNAPTURE user');
+  expect(JSON.stringify(tree.toJSON())).toContain('Account details unavailable');
   await Renderer.act(()=>{button.props.onPress();button.props.onPress();});
   expect(navigate).toHaveBeenCalledTimes(1);
   expect(navigate).toHaveBeenCalledWith('settings');
+  await Renderer.act(()=>tree.unmount());
+});
+
+test.each([
+  ['Mika Santos','Mika','Mika Santos'],
+  ['MIKA@EXAMPLE.COM','mika','mika@example.com'],
+])('Home and Profile show the account identity for %s',async(displayName,greeting,profileName)=>{
+  const user={id:1,display_name:displayName,email:'mika@example.com',barangay:'',profile_picture_url:null,role:'regular' as const};
+  const render=(screen:MainRoute)=><MainExperience screen={screen} user={user} navigate={jest.fn()}
+    onUserChange={jest.fn()} onCategory={jest.fn()} onLogout={jest.fn()}/>;
+  let tree!:Renderer.ReactTestRenderer;
+  await Renderer.act(async()=>{tree=Renderer.create(render('home'));});
+  expect(tree.root.findAll(node=>node.props.accessibilityRole==='header' && Array.isArray(node.props.children)
+    && node.props.children.join('')===`Good day, ${greeting}`).length).toBeGreaterThan(0);
+  await Renderer.act(async()=>tree.update(render('profile')));
+  const profile=JSON.stringify(tree.toJSON());
+  expect(profile).toContain(profileName);
+  expect(profile.match(/mika@example\.com/g)).toHaveLength(1);
+  expect(profile).not.toContain('SNAPTURE user');
   await Renderer.act(()=>tree.unmount());
 });
 

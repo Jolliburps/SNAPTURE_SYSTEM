@@ -1,0 +1,14 @@
+SNAPTURE datasets - 2026-11-25
+
+Download and extract the ZIP files into the same directory. Each ZIP contains its own material folder. The phone_scans archive contains the capture photos and their reference CSV.
+
+pete_bottles: 4,565 photos
+hdpe_containers: 3,253 photos
+cardboard: 1,223 photos
+paper: 1,996 photos
+fabric_scraps: 5,816 photos
+coconut_shells: 330 photos
+dry_untreated_wood_scraps: 674 photos
+phone_scans: 6 photos
+
+The seven material folders are candidates for review. Group views of each physical item before splitting the data for training and testing.

@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from scripts.model_selection import resolve_model_paths
+from scripts.roadmap_models import LinearRoadmapModel
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -87,7 +88,7 @@ def _unsupported_classes(labels: list[str]) -> set[str]:
 
 
 class ModelPredictor:
-    """Loads the trained Keras model and applies one consistent inference path."""
+    """Load the selected checkpoint and apply the shared category policy."""
 
     def __init__(
         self,
@@ -121,6 +122,8 @@ class ModelPredictor:
 
         self.labels = [label.strip() for label in labels]
         self.config = self._load_config()
+        if "classes" in self.config and self.config["classes"] != self.labels:
+            raise ValueError("Model configuration classes must match labels.json in training order.")
         self.image_size = self._read_image_size()
         self.confidence_threshold = _environment_float(
             "SNAPTURE_CONFIDENCE_THRESHOLD",
@@ -156,12 +159,15 @@ class ModelPredictor:
         self.model_version = str(self.config.get("model_version", "local"))
         self.experimental_model = self.config.get("training_data_verified") is False
 
-        # The training script places MobileNetV2 preprocessing inside the model.
-        # Therefore inference must pass raw RGB pixels in the 0-255 range.
-        import tensorflow as tf
-        self.model = tf.keras.models.load_model(self.model_path)
-        if self.model.output_shape[-1] != len(self.labels):
-            raise ValueError("Model output count does not match labels.json.")
+        if self.config.get('format') == 'linear-roadmap-v1':
+            self.confidence_threshold = max(.70, self.confidence_threshold)
+            self.model = LinearRoadmapModel(self.model_path, self.labels, feature_count=1554)
+        else:
+            # MobileNetV2 preprocessing is embedded in the saved Keras model.
+            import tensorflow as tf
+            self.model = tf.keras.models.load_model(self.model_path)
+            if self.model.output_shape[-1] != len(self.labels):
+                raise ValueError("Model output count does not match labels.json.")
 
     def _load_config(self) -> dict[str, Any]:
         if not self.config_path.is_file():
@@ -190,8 +196,10 @@ class ModelPredictor:
         return np.expand_dims(image_array, axis=0)
 
     def predict_image(self, image: Image.Image) -> dict[str, Any]:
-        image_array = self._prepare_image(image)
-        scores = self.model.predict(image_array, verbose=0)[0]
+        if isinstance(self.model, LinearRoadmapModel):
+            scores = self.model.material_scores(image)
+        else:
+            scores = self.model.predict(self._prepare_image(image), verbose=0)[0]
 
         best_index = int(np.argmax(scores))
         best_class = self.labels[best_index]

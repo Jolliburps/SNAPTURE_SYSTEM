@@ -1,14 +1,34 @@
 """Exercise rejection and label mapping without depending on image accuracy."""
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 from PIL import Image
 
-from scripts.inference import ModelPredictor, SCOPE_CLASSES
+from scripts.inference import ModelPredictor, PROJECT_DIR, SCOPE_CLASSES
 
 
 class ScopeInferenceTests(unittest.TestCase):
+    def test_scanyourtrash_checkpoint_keeps_the_70_percent_floor(self):
+        folder = PROJECT_DIR / 'models/candidates/scanyourtrash-20261126'
+        with patch.dict('os.environ', {'SNAPTURE_CONFIDENCE_THRESHOLD': '0.2'}):
+            predictor = ModelPredictor(folder/'material_weights.json', folder/'labels.json', folder/'model_config.json')
+        self.assertEqual(set(predictor.labels), SCOPE_CLASSES)
+        for score, expected in ((.699, 'unknown_unsupported'), (.70, predictor.labels[0])):
+            with self.subTest(score=score), patch.object(predictor.model, 'material_scores', return_value=np.array([score]+[(1-score)/6]*6)):
+                result = predictor.predict_image(Image.new('RGB', (64, 64)))
+            self.assertEqual(result['decision'], expected)
+            self.assertEqual(result['threshold'], .70)
+
+    def test_preprocessing_keeps_raw_rgb_range_and_configured_dimensions(self):
+        predictor = ModelPredictor.__new__(ModelPredictor)
+        predictor.image_size = (8, 12)
+        image = Image.new('RGBA', (30, 50), (255, 0, 128, 255))
+        result = predictor._prepare_image(image)
+        self.assertEqual(result.shape, (1, 8, 12, 3))
+        self.assertEqual(result.dtype, np.float32)
+        np.testing.assert_array_equal(result[0, 0, 0], [255, 0, 128])
+
     def predictor(self, label, confidence):
         predictor = ModelPredictor.__new__(ModelPredictor)
         predictor.labels = [label, "paper" if label != "paper" else "cardboard"]

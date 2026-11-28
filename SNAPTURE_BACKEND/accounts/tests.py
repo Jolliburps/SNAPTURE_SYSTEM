@@ -70,6 +70,24 @@ class AdminAuthenticationApiTests(TestCase):
 
 
 class AuthenticationApiTests(TestCase):
+    def test_register_rejects_duplicate_nicknames_and_allows_blank_nicknames(self):
+        legacy_user = User.objects.create_user(username="legacy@example.com")
+        Profile.objects.create(user=legacy_user, display_name="Jeb")
+
+        def register(email, nickname):
+            return self.client.post("/api/auth/register/", {
+                "email": email, "password": "pass12345", "display_name": nickname,
+            }, content_type="application/json")
+
+        rejected = register("duplicate@example.com", "  jEB  ")
+        self.assertEqual(rejected.status_code, 409)
+        self.assertEqual(rejected.json()["detail"], "Nickname already taken.")
+        self.assertFalse(User.objects.filter(username="duplicate@example.com").exists())
+        self.assertEqual(register("first@example.com", "New nickname").status_code, 201)
+        self.assertEqual(register("second@example.com", "NEW NICKNAME").status_code, 409)
+        self.assertEqual(register("blank1@example.com", "").status_code, 201)
+        self.assertEqual(register("blank2@example.com", "").status_code, 201)
+
     def test_register_me_and_logout(self):
         response = self.client.post(
             "/api/auth/register/",
@@ -144,6 +162,17 @@ class AuthenticationApiTests(TestCase):
         )
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(Profile.objects.get(user__username="resident@example.com").barangay, "Updated Barangay")
+
+    def test_new_resident_overview_persists_until_completed(self):
+        response = self.client.post("/api/auth/register/", data=json.dumps({
+            "email": "welcome@example.com", "password": "pass12345", "display_name": "Welcome",
+        }), content_type="application/json")
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()["user"]["overview_pending"])
+        auth = {"HTTP_AUTHORIZATION": f"Bearer {response.json()['token']}"}
+        self.assertTrue(self.client.get("/api/auth/me/", **auth).json()["user"]["overview_pending"])
+        self.assertEqual(self.client.post("/api/auth/me/overview/", **auth).status_code, 200)
+        self.assertFalse(self.client.get("/api/auth/me/", **auth).json()["user"]["overview_pending"])
 
     def test_display_name_and_profile_photo_update_without_changing_login_identity(self):
         user = User.objects.create_user(username="owner@example.com", email="owner@example.com", password="pass12345")

@@ -46,9 +46,9 @@ class PublishedRecord(TrackedRecord):
 class Policy(PublishedRecord):
     title = models.CharField(max_length=160)
     category = models.CharField(max_length=120)
-    effective_date = models.DateField()
-    description = models.TextField()
-    content = models.TextField()
+    effective_date = models.DateField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    content = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
     attachment = models.FileField(upload_to=upload_path, blank=True)
 
@@ -56,14 +56,15 @@ class Policy(PublishedRecord):
 class Material(PublishedRecord):
     title = models.CharField(max_length=160)
     category = models.CharField(max_length=120)
-    description = models.TextField()
-    material_type = models.CharField(max_length=20, choices=[('PDF Guide', 'PDF Guide'), ('Infographic', 'Infographic'), ('Video', 'Video')])
+    description = models.TextField(blank=True)
+    material_type = models.CharField(max_length=20, choices=[('PDF Guide', 'PDF Guide'), ('DOCX', 'DOCX'), ('Infographic', 'Infographic'), ('Video', 'Video (legacy)')])
     status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
     attachment = models.FileField(upload_to=upload_path)
 
 
 class Schedule(TrackedRecord):
-    waste_type = models.CharField(max_length=20, choices=[(x, x) for x in ['Recyclable', 'Biodegradable', 'Residual']])
+    # Kept for historical records and older API clients. New schedules are general.
+    waste_type = models.CharField(max_length=20, default='General Collection', choices=[(x, x) for x in ['General Collection', 'Recyclable', 'Biodegradable', 'Residual']])
     barangay = models.CharField(max_length=120)
     collection_date = models.DateField()
     start_time = models.TimeField()
@@ -77,6 +78,34 @@ class Announcement(PublishedRecord):
     category = models.CharField(max_length=120, default='Announcement')
     description = models.TextField()
     status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
+    attachment = models.FileField(upload_to=upload_path, blank=True)
+
+
+class CESDEvent(PublishedRecord):
+    title = models.CharField(max_length=160)
+    event_date = models.DateField(db_index=True)
+    event_time = models.TimeField(null=True, blank=True)
+    location = models.CharField(max_length=200)
+    description = models.TextField()
+    participation_instructions = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
+    attachment = models.FileField(upload_to=upload_path, blank=True)
+
+    def __str__(self):
+        return self.title
+
+
+class CESDRecognition(PublishedRecord):
+    event = models.ForeignKey(CESDEvent, on_delete=models.PROTECT, related_name='recognitions')
+    completion = models.ForeignKey('upcycling.CompletedProject', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='cesd_recognitions')
+    creator = models.CharField(max_length=160)
+    title = models.CharField(max_length=160)
+    description = models.TextField()
+    recognition_date = models.DateField()
+    instructions = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
+    attachment = models.FileField(upload_to=upload_path, blank=True)
 
 
 class LegacyImport(models.Model):

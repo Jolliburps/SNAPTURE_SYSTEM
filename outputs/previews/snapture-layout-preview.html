@@ -1,0 +1,101 @@
+<div id="snapture-preview" class="viz-dotted-background">
+<style>
+#snapture-preview{padding:24px 0;color-scheme:light dark;font-family:system-ui,sans-serif;--sp-bg:light-dark(#f5f9f5,#14231c);--sp-card:light-dark(#fff,#203128);--sp-text:light-dark(#1c3027,#eef7f0);--sp-muted:light-dark(#64786b,#acc2b4);--sp-line:light-dark(#dce9df,#3a5143);--sp-green:light-dark(#176b45,#9fdfb9);--sp-mint:light-dark(#e8f5ec,#2b4434)}
+#snapture-preview *{box-sizing:border-box}
+#snapture-preview .phone{max-width:410px;margin:auto;background:var(--sp-bg);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:24px;overflow:hidden}
+#snapture-preview .top{display:flex;justify-content:space-between;align-items:center;padding:20px 20px 12px;color:var(--sp-green)}
+#snapture-preview .brand{font-size:17px;font-weight:700;display:flex;gap:8px;align-items:center}
+#snapture-preview main{padding:12px 20px 24px;min-height:520px}
+#snapture-preview h2{font-size:26px;line-height:1.2;margin:0 0 8px;font-weight:750}
+#snapture-preview h3{font-size:17px;margin:24px 0 12px;font-weight:700}
+#snapture-preview p{font-size:14px;line-height:1.6;margin:0 0 14px;color:var(--sp-muted)}
+#snapture-preview button,#snapture-preview input,#snapture-preview select{font:inherit}
+#snapture-preview button{cursor:default}
+#snapture-preview .shortcut{display:flex;gap:12px;align-items:center;background:var(--sp-card);border:1px solid var(--sp-line);padding:16px;border-radius:16px;width:100%;text-align:left;color:var(--sp-text);margin-bottom:10px;min-height:76px}
+#snapture-preview .shortcut small{display:block;color:var(--sp-muted);font-size:12px;margin-top:5px}
+#snapture-preview .mark{display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex-shrink:0;border-radius:12px;background:var(--sp-mint);color:var(--sp-green)}
+#snapture-preview .copy{flex:1}
+#snapture-preview .notice{padding:15px;background:var(--sp-mint);border-radius:14px;margin-top:16px}
+#snapture-preview .notice p{margin:4px 0 0}
+#snapture-preview .search,#snapture-preview select{width:100%;border:1px solid var(--sp-line);border-radius:12px;padding:13px;background:var(--sp-card);color:var(--sp-text);margin:6px 0 15px}
+#snapture-preview .catalog-item{padding:15px 0;border-bottom:1px solid var(--sp-line)}
+#snapture-preview .catalog-item strong{display:block;margin-bottom:4px}
+#snapture-preview .catalog-item small{color:var(--sp-muted)}
+#snapture-preview .photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#snapture-preview .photo{background:var(--sp-card);border:1px solid var(--sp-line);border-radius:12px;padding:15px 10px;text-align:center;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--sp-muted);min-height:110px}
+#snapture-preview .photo svg{width:30px;height:30px}
+#snapture-preview .nav{border-top:1px solid var(--sp-line);display:grid;grid-template-columns:1fr 1.65fr .8fr .9fr .9fr;background:var(--sp-card);padding:10px 4px}
+#snapture-preview .nav button{border:0;background:transparent;color:var(--sp-muted);font-size:10px;min-height:48px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;padding:4px 1px}
+#snapture-preview .nav button[aria-pressed=true]{color:var(--sp-green);font-weight:700}
+#snapture-preview svg{width:19px;height:19px;flex-shrink:0}
+#snapture-preview [hidden]{display:none!important}
+#snapture-preview .back{background:transparent;color:var(--sp-green);border:0;padding:0;min-height:44px;text-align:left}
+#snapture-preview .detail{margin-top:16px;color:var(--sp-muted);font-size:13px}
+</style>
+<div class="phone" aria-label="Proposed SNAPTURE navigation">
+<header class="top"><span class="brand"><i data-lucide="leaf" aria-hidden="true"></i> SNAPTURE</span><span>Preview</span></header>
+<main>
+<section data-screen="home">
+<p>Good day</p><h2>Small actions,<br>a cleaner community.</h2>
+<div class="notice"><strong>Local updates</strong><p>Barangay announcements and updates.</p></div>
+<h3>My projects</h3>
+<button class="shortcut" data-detail="My projects"><span class="mark"><i data-lucide="folder-open" aria-hidden="true"></i></span><span class="copy"><strong>My projects</strong><small>In progress &amp; completed</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+<button class="shortcut" data-detail="Saved / favorite projects"><span class="mark"><i data-lucide="bookmark" aria-hidden="true"></i></span><span class="copy"><strong>Saved / favorite projects</strong><small>Your saved ideas</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+<h3>Scan history</h3>
+<button class="shortcut" data-detail="My scans"><span class="mark"><i data-lucide="clipboard-list" aria-hidden="true"></i></span><span class="copy"><strong>My scans</strong><small>Saved photos and item results</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+</section>
+<section data-screen="recommendations" hidden>
+<h2>Recommendations</h2><p>Explore upcycling projects across all seven materials.</p>
+<label for="sp-search">Search recommendations</label><input class="search" id="sp-search" type="search" placeholder="Project name or material">
+<div id="sp-catalog">
+<article class="catalog-item"><strong>Bottle planter</strong><small>PETE bottles · Educational reference</small></article>
+<article class="catalog-item"><strong>Cardboard organizer</strong><small>Cardboard · Educational reference</small></article>
+<article class="catalog-item"><strong>Fabric cleaning cloth</strong><small>Fabric scraps · Educational reference</small></article>
+</div><p id="sp-empty" hidden>No matching recommendations.</p>
+<div class="notice"><strong>Check your item before starting</strong><p>Project eligibility depends on the material, condition and project requirements.</p></div>
+</section>
+<section data-screen="waste" hidden>
+<h2>Waste materials</h2><label for="sp-material">Material guide</label>
+<select id="sp-material"><option>Cardboard</option><option>PETE bottles</option><option>HDPE containers</option><option>Paper</option><option>Fabric scraps</option><option>Coconut shells</option><option>Dry untreated wood scraps</option></select>
+<h3>Common examples</h3><div class="photos"><div class="photo"><i data-lucide="image" aria-hidden="true"></i><span id="sp-photo-a">Shipping box photo</span></div><div class="photo"><i data-lucide="image" aria-hidden="true"></i><span id="sp-photo-b">Cereal box photo</span></div></div>
+<p>Reference examples only. Appearance does not establish suitability.</p>
+<h3>Condition requirements</h3><p id="sp-condition">Check wetness, mold, contamination, strength and usable area. Suitability depends on the selected project's requirements.</p>
+<h3>Preparation</h3><p>Confirm the item's condition before following its applicable preparation steps.</p>
+<div class="notice"><strong>Check before upcycling</strong><p>AI confidence is not an upcycling eligibility percentage.</p></div>
+</section>
+<section data-screen="profile" hidden>
+<h2>Profile</h2><p>Your account and community details.</p>
+<h3>Barangay Residence</h3><button class="shortcut" data-detail="Choose barangay"><span class="mark"><i data-lucide="map-pin" aria-hidden="true"></i></span><span class="copy"><strong>Choose barangay</strong><small>Your barangay of residence</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+<h3>Your upcycling space</h3><p>Collection and Ratings</p>
+<button class="shortcut" data-detail="Settings"><span class="mark"><i data-lucide="settings" aria-hidden="true"></i></span><strong>Settings</strong></button>
+</section>
+<section data-screen="camera" hidden><h2>Scan an item</h2><p>The existing scan flow stays available from the camera button.</p></section>
+<div id="sp-detail" class="detail" role="status" aria-live="polite"></div>
+</main>
+<nav class="nav" aria-label="Main navigation">
+<button data-nav="home" aria-pressed="true"><i data-lucide="house" aria-hidden="true"></i>Home</button>
+<button data-nav="recommendations" aria-pressed="false"><i data-lucide="lightbulb" aria-hidden="true"></i>Recommendations</button>
+<button data-nav="camera" aria-pressed="false"><i data-lucide="camera" aria-hidden="true"></i>Scan</button>
+<button data-nav="waste" aria-pressed="false"><i data-lucide="recycle" aria-hidden="true"></i>Waste</button>
+<button data-nav="profile" aria-pressed="false"><i data-lucide="user-round" aria-hidden="true"></i>Profile</button>
+</nav></div>
+<script>
+(()=>{
+const root=document.getElementById('snapture-preview');
+const detail=root.querySelector('#sp-detail');
+function show(name){root.querySelectorAll('[data-screen]').forEach(el=>el.hidden=el.dataset.screen!==name);root.querySelectorAll('[data-nav]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.nav===name)));detail.textContent='';}
+root.querySelectorAll('[data-nav]').forEach(el=>el.addEventListener('click',()=>show(el.dataset.nav)));
+root.querySelectorAll('[data-detail]').forEach(el=>el.addEventListener('click',()=>detail.textContent=el.dataset.detail+' opens here in the app.'));
+root.querySelector('#sp-search').addEventListener('input',e=>{let count=0;root.querySelectorAll('.catalog-item').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());if(!el.hidden)count++;});root.querySelector('#sp-empty').hidden=count>0;});
+const materials={
+'Cardboard':['Shipping box photo','Cereal box photo','Check wetness, mold, contamination, strength and usable area.'],
+'PETE bottles':['Water bottle photo','Soft-drink bottle photo','Check the resin marking, previous contents, cleanliness, cracks and deformation.'],
+'HDPE containers':['Shampoo bottle photo','Detergent container photo','Check the resin marking, previous contents, residue and cracks. A category example is not reuse approval.'],
+'Paper':['Office paper photo','Paper bag photo','Check dryness, contamination, coatings and usable portions.'],
+'Fabric scraps':['Cotton offcuts photo','Textile remnants photo','Check cleanliness, dryness, contamination and usable size.'],
+'Coconut shells':['Coconut half photo','Shell pieces photo','Check cleanliness, dryness, cracks and usable shell portions.'],
+'Dry untreated wood scraps':['Untreated offcuts photo','Small boards photo','Check treatment history, moisture, mold, hardware and usable condition.']};
+root.querySelector('#sp-material').addEventListener('change',e=>{const m=materials[e.target.value];root.querySelector('#sp-photo-a').textContent=m[0];root.querySelector('#sp-photo-b').textContent=m[1];root.querySelector('#sp-condition').textContent=m[2]+" Suitability depends on the selected project's requirements.";});
+})();
+</script>
+</div>

@@ -35,7 +35,8 @@ class AssessmentTests(TestCase):
 
     def test_identification_does_not_automatically_approve_project(self):
         value = assess(self.record)
-        self.assertEqual(value["upcycling"]["status"], "needs_information")
+        self.assertEqual(value["upcycling"]["status"], "not_requested")
+        self.assertFalse(value["screening"]["eligible"])
         self.assertEqual(value["upcycling"]["recommendations"], [])
 
     def test_unverified_checkpoint_needs_material_confirmation_even_at_high_confidence(self):
@@ -47,12 +48,14 @@ class AssessmentTests(TestCase):
         self.assertEqual(value["recommendation_choices"], [])
         value = self.complete(answers={"material_confirmation": "paper", "paper_surface": "Plain uncoated material without personal details", "contamination": "None known", "moisture": "Dry"})
         self.assertEqual(value["assessment"]["material"]["status"], "user_selected")
-        self.assertEqual(len(value["recommendation_choices"]), 1)
+        self.assertEqual(value["recommendation_choices"], [])
+        self.assertTrue(value["screening"]["eligible"])
 
     def test_complete_paper_path_has_independent_outputs_and_versioned_evidence(self):
         value = self.complete()["assessment"]
         self.assertEqual(value["segregation"]["status"], "available")
-        self.assertEqual(value["upcycling"]["status"], "available")
+        self.assertEqual(value["upcycling"]["status"], "not_requested")
+        self.assertTrue(value["screening"]["eligible"])
         self.assertIn("not cesd", value["segregation"]["sources"][0]["review_note"].lower())
         self.assertEqual(value["segregation"]["sources"][0]["review_level"], "source_checked")
         self.record.refresh_from_db()
@@ -68,7 +71,8 @@ class AssessmentTests(TestCase):
         Guidance.objects.filter(kind="project").update(state="archived")
         value = self.complete()["assessment"]
         self.assertEqual(value["segregation"]["status"], "available")
-        self.assertEqual(value["upcycling"]["status"], "awaiting_review")
+        self.assertEqual(value["upcycling"]["status"], "not_requested")
+        self.assertTrue(value["screening"]["eligible"])
 
     def test_manual_selection_does_not_fabricate_ai_confidence(self):
         response = self.client.post("/api/predictions/manual/", json.dumps({"label": "paper"}), content_type="application/json", **self.auth)
@@ -77,6 +81,33 @@ class AssessmentTests(TestCase):
         self.assertEqual(value["confidence"], 0)
         self.assertEqual(value["input_method"], "manual")
         self.assertEqual(value["assessment"]["material"]["status"], "user_selected")
+
+    def test_manual_plastics_can_request_recommendations_without_a_resin_mark(self):
+        for label in ("pete_bottles", "hdpe_containers"):
+            with self.subTest(label=label):
+                response = self.client.post("/api/predictions/manual/", {"label": label}, content_type="application/json", **self.auth)
+                self.assertEqual(response.status_code, 201)
+                value = response.json()["prediction"]
+                self.assertNotIn("resin_mark", {q["id"] for q in value["assessment"]["questions"]})
+                url = f'/api/predictions/{value["id"]}/'
+                clean = {"condition": "Clean and dry", "previous_contents": "Water or beverage",
+                         "answers": {"contamination": "None known", "moisture": "Dry"}}
+                response = self.client.patch(url, clean, content_type="application/json", **self.auth)
+                self.assertEqual(response.status_code, 200)
+                value = response.json()["prediction"]
+                self.assertTrue(value["screening"]["eligible"], value["screening"])
+                self.assertEqual(value["label"], label)
+                self.assertNotIn("resin_mark", value["answers"])
+                response = self.client.post(f"{url}recommendations/", **self.auth)
+                self.assertEqual(response.status_code, 200)
+                choices = response.json()["recommendations"]
+                self.assertTrue(choices)
+                self.assertTrue(all(choice["material"] == label for choice in choices))
+
+                response = self.client.patch(url, {"previous_contents": "Chemical or cleaning product"},
+                                             content_type="application/json", **self.auth)
+                self.assertEqual(response.json()["prediction"]["screening"]["status"], "ineligible")
+                self.assertEqual(self.client.post(f"{url}recommendations/", **self.auth).status_code, 409)
 
     def test_coconut_is_supported_without_inventing_a_verified_project(self):
         response = self.client.post("/api/predictions/manual/", json.dumps({"label": "coconut_shells"}), content_type="application/json", **self.auth)
@@ -108,7 +139,7 @@ class AssessmentTests(TestCase):
 
     def test_archived_recommendation_cannot_be_selected_or_started(self):
         value = self.complete()
-        choice = value["recommendation_choices"][0]["id"]
+        choice = self.client.post(f"/api/predictions/{self.record.id}/recommendations/", **self.auth).json()["recommendations"][0]["id"]
         Guidance.objects.filter(kind="project").update(state="archived")
         url = f"/api/predictions/{self.record.id}/recommendation/"
         response = self.client.post(url, json.dumps({"recommendation_id": choice}), content_type="application/json", **self.auth)

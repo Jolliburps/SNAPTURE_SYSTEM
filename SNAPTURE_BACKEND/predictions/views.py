@@ -14,10 +14,11 @@ from core.auth import require_api_user
 from core.materials import SCOPE_LABELS, material_info
 from core.ml_service import predict_image
 from core.assessment import assess, confirm_material, refresh
+from core.screening import without_projects, evaluate
 from django.utils import timezone
 
 from .models import PredictionRecord
-from .image_quality import oriented_image, quality_report
+from .image_quality import oriented_image, quality_report, localized_box
 from .photo_privacy import privacy_copy, jpeg_bytes
 
 
@@ -44,7 +45,7 @@ def _parse_list(value):
     return []
 
 
-def _serialize(record, saved=False):
+def _serialize(record, saved=False, history_summary=False):
     # Older records may have been created by the generic baseline model and
     # contain labels such as ``glass`` or ``plastic``.  Keep those raw values
     # for model diagnostics, but never expose them as a supported result.
@@ -97,7 +98,15 @@ def _serialize(record, saved=False):
             **management_guidance(assessment, record.model_class),
             'legacy_supplement': True,
         }}
-    recommendations = assessment.get('upcycling', {}).get('recommendations', []) if assessment else []
+    assessment = without_projects(assessment)
+    if assessment:
+        assessment['upcycling'] = {'status': 'not_requested', 'explanation': 'Request recommendations after passing screening.',
+                                   'recommendations': [], 'suggested_ideas': []}
+        assessment['screening'] = assessment.get('screening') or evaluate(record, assessment['material'],
+                                                   assessment.get('missing_information', []), [])
+    screening = assessment.get('screening') if assessment else {'status': 'needs_information', 'eligible': False,
+        'reasons': ['Review this older scan before requesting recommendations.'], 'missing_information': ['condition_review']}
+    recommendations = []
     scene_item = getattr(record, 'scene_item', None)
     scene = scene_item.scene if scene_item and scene_item.scene.user_id == record.user_id else None
     if scene_item and record.image_quality.get('automatic_routing'):
@@ -109,23 +118,44 @@ def _serialize(record, saved=False):
                 assessment = {**assessment, 'upcycling':{**assessment['upcycling'], 'recommendations':[], 'suggested_ideas':[]}}
     from core.waste_taxonomy import identity
     from .material_classifier import recognition_result
+    from core.recommendation_requests import revision
+    waste_identity = identity(record, assessment) if assessment else None
+    if safe_decision == 'unknown_unsupported' and waste_identity and waste_identity['category'] != 'UNIDENTIFIED':
+        safe_title = waste_identity['category_label']
+    # Apply current hazard exclusions even to older screening snapshots.
+    if waste_identity and waste_identity['category'] == 'C' and assessment:
+        screening = evaluate(record, assessment['material'], assessment.get('missing_information', []), [])
+        assessment['screening'] = screening
+    summary = {
+        'id': record.id,
+        'title': safe_title,
+        'image_url': record.image.url if record.image else None,
+        'scene_id': scene.id if scene else None,
+        'original_image_url': scene.image.url if scene and scene.image else (record.image.url if record.image else None),
+        'decision': safe_decision,
+        'recognition': recognition_result(record),
+        'confidence': record.confidence,
+        'waste_identifier': waste_identity,
+        'input_method': record.input_method,
+        'created_at': record.created_at.isoformat(),
+        'selected_recommendation': record.selected_recommendation,
+    }
+    if history_summary:
+        return summary
     return {
-        "id": record.id,
-        "image_url": record.image.url if record.image else None,
-        "focus_box": (record.image_quality or {}).get('classification_crop') if (record.image_quality or {}).get('object_source') != 'whole_image_classifier' else None,
-        "scene_id": scene.id if scene else None,
-        "original_image_url": scene.image.url if scene and scene.image else (record.image.url if record.image else None),
+        **summary,
+        "scan_snapshot_available":bool(record.image_quality.get('result_snapshot')),
+        "screening_revision": revision(record),
+        # The classifier crop includes context padding; it is not object bounds.
+        # Historical records without actual localization must not invent a box.
+        "focus_box": localized_box(record.image_quality or {}),
         "saved_assessment_available": has_snapshot,
         # Keep the raw class in a separate diagnostic field.  The public
         # model_class is always scope-safe so clients cannot mistake a
         # generic baseline label for a thesis category.
         "model_class": safe_decision,
         "raw_model_class": record.model_class,
-        "decision": safe_decision,
-        "recognition": recognition_result(record),
         "label": safe_decision,
-        "title": safe_title,
-        "confidence": record.confidence,
         "threshold": record.threshold,
         "model_version": record.model_version,
         "experimental_model": "candidate-unverified" in str(record.model_version),
@@ -135,41 +165,102 @@ def _serialize(record, saved=False):
         "answers": record.answers,
         "recommendation_choices": recommendations,
         "upcycling_ideas": assessment.get('upcycling', {}).get('suggested_ideas', []) if assessment else [],
-        "selected_recommendation": record.selected_recommendation if record.selected_recommendation in {item["id"] for item in recommendations} else "",
+        "screening": screening,
         "assessment": assessment,
-        "waste_identifier": identity(record, assessment) if assessment else None,
         "review_contribution": record.identification_review.status if hasattr(record, 'identification_review') else None,
-        "input_method": record.input_method,
-        "image_quality": record.image_quality,
+        "image_quality": without_projects({key: value for key, value in record.image_quality.items() if key not in {'handling_snapshot', 'action_snapshot'}}),
         "needs_verification": requires_verification,
         "verification_reasons": (
             ["model_result_requires_material_review"]
             if requires_verification
             else []
         ),
-        "created_at": record.created_at.isoformat(),
     }
+
+
+def _scan_history_title(record, scene_item, decision):
+    metadata = record.image_quality or {}
+    corrected_name = metadata.get('user_object_name')
+    if isinstance(corrected_name, str) and corrected_name.strip():
+        return corrected_name.strip()
+
+    if scene_item and metadata.get('object_source') != 'whole_image_classifier':
+        name = scene_item.name.strip()
+        detection_status = (metadata.get('detection_filter') or {}).get('status')
+        generic_names = {'unidentified object', 'unfamiliar discarded object', 'material unconfirmed'}
+        if name and name.casefold() not in generic_names and detection_status not in {'excluded', 'duplicate'}:
+            return name[0].upper() + name[1:]
+
+    if decision not in SUPPORTED_DECISIONS:
+        return 'Unidentified item'
+    simple_titles = {'pete_bottles': 'Plastic drink bottle', 'hdpe_containers': 'Thick plastic container'}
+    return simple_titles.get(decision) or material_info(decision)['short_title']
+
+
+def _scan_history_flag(record, scene_item, entry):
+    from .framed_scan import supported_query
+    from .scene_detector import PROMPTS
+
+    metadata = record.image_quality or {}
+    saved_classification = (metadata.get('result_snapshot') or {}).get('classification') or {}
+    if saved_classification.get('kind') == 'hazardous' or (entry['waste_identifier'] or {}).get('category') == 'C':
+        return 'special_handling'
+
+    status = entry['recognition']['status']
+    if status == 'supported':
+        return None
+
+    material = metadata.get('material_prediction') or {}
+    scope_report = (record.answers.get('suitability_facts') or {}).get('material_scope_report') or {}
+    if material.get('status') == 'not_applicable' or scope_report.get('value') == 'out_of_scope':
+        return 'out_of_scope'
+
+    # Older scans can have a saved object name but no separate scope check.
+    name = (scene_item.name if scene_item else record.model_class).strip().casefold()
+    prompts = dict(PROMPTS)
+    detection_status = (metadata.get('detection_filter') or {}).get('status')
+    if status == 'unsupported' and detection_status not in {'review', 'excluded', 'duplicate'}:
+        if name in {'glass', 'metal'}:
+            return 'out_of_scope'
+        if name in prompts and name != 'unfamiliar discarded object' and prompts[name] is not None:
+            if not supported_query({'name': name, 'material': prompts[name]}):
+                return 'out_of_scope'
+    return 'needs_review'
 
 
 @require_api_user
 @require_http_methods(["GET"])
 def list_predictions(request):
     owned = PredictionRecord.objects.filter(user=request.api_user).select_related('scene_item__scene')
+    if request.GET.get('count_only') == '1':
+        return JsonResponse({'predictions': [], 'total_count': owned.count()})
     if request.GET.get('grouped') == '1':
-        from django.db.models import Max, Q, Subquery
+        from django.db.models import Count, Max, Q, Subquery
         from .models import SceneItem
         representatives = (SceneItem.objects.filter(scene__user=request.api_user, prediction__user=request.api_user)
                            .values('scene_id').annotate(record_id=Max('prediction_id')).values('record_id'))
         # Group before applying the page limit so a photo with many objects
         # cannot fill the entire history page. Standalone/manual entries stay separate.
         grouped = owned.filter(Q(scene_item__isnull=True) | Q(pk__in=Subquery(representatives)))
+        records = list(grouped[:50])
+        item_counts = dict(
+            SceneItem.objects.filter(scene_id__in=[record.scene_item.scene_id for record in records if hasattr(record, 'scene_item')],
+                                     prediction__user=request.api_user)
+            .values('scene_id').annotate(item_count=Count('pk')).values_list('scene_id', 'item_count')
+        )
+        summary_only = request.GET.get('summary') == '1'
         entries = []
-        for record in grouped[:50]:
-            entry = _serialize(record)
+        for record in records:
+            entry = _serialize(record, history_summary=summary_only)
             scene_item = getattr(record, 'scene_item', None)
+            entry['title'] = _scan_history_title(record, scene_item, entry['decision'])
+            entry['history_flag'] = _scan_history_flag(record, scene_item, entry)
             if scene_item:
                 scene = scene_item.scene
-                entry.update(title='Photo scan', item_count=scene.items.filter(prediction__user=request.api_user).count(), created_at=scene.created_at.isoformat())
+                entry.update(item_count=item_counts.get(scene.id, 0), created_at=scene.created_at.isoformat())
+            if summary_only:
+                for key in ('decision', 'recognition', 'waste_identifier'):
+                    entry.pop(key)
             entries.append(entry)
         return JsonResponse({'predictions': entries, 'total_count': grouped.count()})
     return JsonResponse({"predictions": [_serialize(record) for record in owned[:50]], "total_count": owned.count()})
@@ -213,16 +304,12 @@ def create_prediction(request):
         except (ValueError,OSError,TypeError):
             return JsonResponse({'detail':'Invalid camera guide. Retake the photo.'},status=400)
     quality = quality_report(oriented_image(image_bytes))
-    if request.POST.get('check_objects') == 'true':
-        from . import scene_detector
-        if scene_detector.available() and scene_detector.inference_lock.acquire(blocking=False):
-            try:
-                located, _ = scene_detector.detect(oriented_image(image_bytes),tiled=False)
-                quality = quality_report(oriented_image(image_bytes),[row['box'] for row in located],single=True)
-            except Exception:
-                logger.warning('single_photo_object_check_unavailable user_id=%s',request.api_user.id)
-            finally:
-                scene_detector.inference_lock.release()
+    from upcycling.workflow import VERSION,scan_details
+    try:details=scan_details(request.POST['scan_details']) if 'scan_details' in request.POST else None
+    except (ValueError,TypeError):return JsonResponse({'detail':'Provide valid initial scan details.'},status=400)
+    if details and details.get('condition_policy'):
+        return JsonResponse({'detail':'Submit inspection details and any close-ups together from Review scan.'},status=400)
+    quality.update(workflow_version=VERSION,scan_details=details,workflow={})
     try:
         result = predict_image(image_bytes)
     except (RuntimeError, ValueError) as error:
@@ -275,7 +362,7 @@ def create_prediction(request):
         record.threshold,
         len(choices),
     )
-    return JsonResponse({"prediction": _serialize(record), "result": result, "recommendations": record.recommendation_choices}, status=201)
+    return JsonResponse({"prediction": _serialize(record), "result": without_projects({key: value for key, value in result.items() if key != 'reuse_options'}), "recommendations": []}, status=201)
 
 
 @csrf_exempt
@@ -310,6 +397,9 @@ def prediction_detail(request, prediction_id):
         record.delete()
         return JsonResponse({"deleted": True, "id": prediction_id})
     if request.method == "PATCH":
+        from upcycling.workflow import enabled
+        if enabled(record):
+            return JsonResponse({'detail':'Update this assessment through the camera assessment endpoint so evidence and inspection are invalidated consistently.'},status=409)
         try:
             payload = json.loads(request.body or "{}")
         except (json.JSONDecodeError, UnicodeDecodeError):
@@ -375,7 +465,7 @@ def prediction_detail(request, prediction_id):
         scene_item = getattr(record, 'scene_item', None)
         scene = scene_item.scene if scene_item and scene_item.scene.user_id == request.api_user.id else None
         return JsonResponse({'prediction': prediction, 'scene': serialize_scene(scene, saved=True) if scene else None})
-    return JsonResponse({"prediction": _serialize(record), "recommendations": record.recommendation_choices})
+    return JsonResponse({"prediction": _serialize(record), "recommendations": []})
 
 
 @csrf_exempt
@@ -413,7 +503,8 @@ def select_recommendation(request, prediction_id):
         return JsonResponse({"detail": "The request body must be a JSON object."}, status=400)
     selected = str(payload.get("recommendation_id", "")).strip()
     refresh(record)
-    allowed = {str(item.get("id")) for item in record.recommendation_choices if isinstance(item, dict)}
+    from core.recommendation_requests import requested_choices
+    allowed = {str(item.get("id")) for item in requested_choices(record) if isinstance(item, dict)}
     if selected not in allowed:
         return JsonResponse({"detail": "Choose one of the available recommendations."}, status=400)
     record.selected_recommendation = selected

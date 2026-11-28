@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
+  ActivityIndicator,
   Image,
+  Keyboard,
   Linking,
   Pressable,
   ScrollView,
@@ -15,17 +16,35 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, type CameraRef, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Leaf from 'lucide-react-native/icons/leaf';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import CameraIcon from 'lucide-react-native/icons/camera';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 
-import { confirmPasswordReset, deleteAllPredictions, deletePrediction, getAdminOverview, getAdminPredictionDetail, getCurrentUser, getMaterials, listPredictions, loginUser, logoutUser, registerUser, requestPasswordReset, selectRecommendation, updatePrediction, type AdminOverview, type AdminPredictionDetail, type ApiUser, type MaterialGuide, type Prediction, type PredictionSummary } from './src/api';
+import { confirmPasswordReset, deleteAllPredictions, deletePrediction, getAdminOverview, getAdminPredictionDetail, getCurrentUser, getMaterials, listPredictions, loginUser, logoutUser, registerUser, requestPasswordReset, updatePrediction, type AdminOverview, type AdminPredictionDetail, type ApiUser, type MaterialGuide, type Prediction, type PredictionSummary } from './src/api';
 import { BottomNavigation, MainExperience, type MainRoute } from './src/MainExperience';
 import AssessmentScreen from './src/AssessmentScreen';
+import ScanSession from './src/ScanSession';
+import ResidentPolicies from './src/ResidentPolicies';
+import {ResidentDraftAccount} from './src/residentDraft';
+import AppOverview from './src/AppOverview';
+import {MotionProvider,ScreenTransition} from './src/motion';
+import { ScreenHeader } from './src/UpcyclingUI';
 import GalleryThumbnail from './src/GalleryThumbnail';
-import ScanUpcyclingIdeas from './src/ScanUpcyclingIdeas';
+import LoadingState from './src/LoadingState';
+import {SnaptureDialogProvider,useSnaptureDialog} from './src/SnaptureDialog';
+import ScreeningOutcome from './src/ScreeningOutcome';
+import UpcyclingRecommendations from './src/UpcyclingRecommendations';
 import SceneResults, { QualityFeedback } from './src/SceneResults';
-import { imageUrl } from './src/api';
+import {MATERIAL_NAMES,SCAN_MATERIAL_NAMES,materialReview} from './src/detectionPresentation';
+import { finishAppOverview } from './src/api';
+import ScanPhoto from './src/ScanPhoto';
 import SavedScanReview from './src/SavedScanReview';
 import PasswordField from './src/PasswordField';
+import BarangayPickerModal from './src/BarangayPickerModal';
 import MaterialIdeaReferences from './src/MaterialIdeaReferences';
+import MaterialConditionGuide from './src/MaterialConditionGuide';
+import {neutralPublicText} from './src/PublicText';
 import ProjectGuide from './src/ProjectGuide';
 import ProjectIdeaPicker from './src/ProjectIdeaPicker';
 import ProjectFlowPage from './src/ProjectFlowPage';
@@ -39,14 +58,16 @@ import CaptureGuide, {cameraGuideFrame,FramedPhotoPreview,GALLERY_FRAME} from '.
 import { createScene, deleteScene, startProject, setProjectStep, restartProject, type UserProject, type CaptureFrame, type ScanScene } from './src/api';
 
 type Screen =
+  | 'loading'
   | 'login'
   | 'register'
   | 'forgot-password'
   | 'admin-login'
   | 'admin-dashboard'
+  | 'app-overview'
   | 'home'
+  | 'community'
   | 'learn'
-  | 'references'
   | 'waste'
   | 'profile'
   | 'calendar'
@@ -56,6 +77,7 @@ type Screen =
   | 'project-guide'
   | 'project-ideas'
   | 'scene-result'
+  | 'upcycling-recommendations'
   | 'scan-review'
   | 'quality'
   | 'result'
@@ -65,39 +87,14 @@ type Screen =
   | 'recommendations'
   | 'history'
   | 'projects'
+  | 'projects-active'
   | 'projects-completed'
   | 'saved'
   | 'settings';
 
-type Category = { name: string; glyph: string; color: string };
-
-const DISPLAY_CATEGORIES: Category[] = [
-  { name: 'PETE bottles', glyph: 'bottle', color: '#dff3e5' },
-  { name: 'HDPE containers', glyph: 'container', color: '#e6f4df' },
-  { name: 'Cardboard', glyph: 'box', color: '#fff2d1' },
-  { name: 'Paper', glyph: 'paper', color: '#e5f1f7' },
-  { name: 'Fabric scraps', glyph: 'shirt', color: '#f4e7f5' },
-  { name: 'Coconut shells', glyph: 'coconut', color: '#f3e4d3' },
-  { name: 'Dry wood scraps', glyph: 'wood', color: '#f3e4d3' },
-];
-
-const CATEGORY_ASSETS: Record<string, number> = {
-  bottle: require('./src/assets/icons/pete-bottles.png'),
-  container: require('./src/assets/icons/hdpe-containers.png'),
-  box: require('./src/assets/icons/cardboard.png'),
-  paper: require('./src/assets/icons/paper.png'),
-  shirt: require('./src/assets/icons/fabric-scraps.png'),
-  coconut: require('./src/assets/icons/coconut-shells.png'),
-  wood: require('./src/assets/icons/dry-wood-scraps.png'),
-};
-function CategoryGlyph({ kind, size = 34 }: { kind?: string; size?: number }) {
-  const source = CATEGORY_ASSETS[kind || ''];
-  return source ? <Image source={source} resizeMode="contain" style={{ width: size, height: size }} /> : null;
-}
-
 const CATEGORY_LABELS: Record<string, string> = {
-  'PETE bottles': 'pete_bottles',
-  'HDPE containers': 'hdpe_containers',
+  [MATERIAL_NAMES.pete_bottles]: 'pete_bottles',
+  [MATERIAL_NAMES.hdpe_containers]: 'hdpe_containers',
   Cardboard: 'cardboard',
   Paper: 'paper',
   'Fabric scraps': 'fabric_scraps',
@@ -107,7 +104,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 // The app follows the same strict scope as the backend.  A raw model label
 // such as glass, plastic, metal, or trash is never a user-facing
-// identification; it is shown as an unidentified/unsupported object instead.
+// identification; the app shows the material review status instead.
 const SUPPORTED_DECISIONS = new Set(Object.values(CATEGORY_LABELS));
 
 function isSupportedPrediction(prediction: Prediction | null): boolean {
@@ -122,9 +119,13 @@ function isSupportedPrediction(prediction: Prediction | null): boolean {
 }
 
 function displayPredictionTitle(prediction: Prediction | null): string {
+  if (prediction?.waste_identifier && prediction.waste_identifier.category !== 'UNIDENTIFIED') {
+    if (prediction.waste_identifier.category === 'C') return 'Hazardous Waste';
+    if (!SUPPORTED_DECISIONS.has(prediction.decision)) return prediction.waste_identifier.category_label;
+  }
   return isSupportedPrediction(prediction)
-    ? prediction?.title || 'Supported material'
-    : 'Unsupported';
+    ? neutralPublicText(prediction?.title || 'Supported material')
+    : materialReview(prediction).title;
 }
 
 const COLORS = {
@@ -167,7 +168,7 @@ function followUpPromptFor(prediction: Prediction | null): FollowUpPrompt | null
 }
 
 function App() {
-  const [screen, setScreen] = useState<Screen>('login');
+  const [screen, setScreen] = useState<Screen>('loading');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -185,15 +186,23 @@ function App() {
   const [capturedUri, setCapturedUri] = useState<string | null>(null);
   const [scene, setScene] = useState<ScanScene | null>(null);
   const [savedScanId,setSavedScanId]=useState<number|null>(null);
+  const [scanReviewOrigin,setScanReviewOrigin]=useState<'history'|'saved'|'projects-active'>('history');
   const [guideProject, setGuideProject] = useState<UserProject | null>(null);
   const [guideReturnScreen,setGuideReturnScreen]=useState<Screen>('home');
   const [projectFlowBusy,setProjectFlowBusy]=useState(false);
+  const [recommendationTarget,setRecommendationTarget]=useState<{prediction:Prediction;returnScreen:Screen;intent:number;historyId:number|null}|null>(null);
+  const recommendationIntent=useRef(Date.now());
+  const openRecommendations=(value:Prediction)=>{
+    const result=value.screening || value.assessment?.screening;
+    if(result?.status!=='eligible' || !result.eligible)return;
+    setRecommendationTarget({prediction:value,returnScreen:screen,historyId:savedScanId,intent:++recommendationIntent.current});
+    setScreen('upcycling-recommendations');
+  };
   const [captureFrame, setCaptureFrame] = useState<CaptureFrame | undefined>();
   const requestIdRef = useRef('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [categoryReturn, setCategoryReturn] = useState<'home' | 'waste'>('waste');
   const [prediction, setPrediction] = useState<Prediction | null>(null);
-  const [selectedRecommendation, setSelectedRecommendation] = useState('');
   const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
   const [authError, setAuthError] = useState('');
   const { showSuccess, successDialog } = useSuccessAlert();
@@ -202,9 +211,23 @@ function App() {
   const [adminError, setAdminError] = useState('');
   const [analysisBusy, setAnalysisBusy] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
+  const [cameraReturn, setCameraReturn] = useState<Screen>('home');
+  const [historyReturn,setHistoryReturn]=useState<'home'|'camera'|'profile'>('home');
+  const [profileReturn,setProfileReturn]=useState<Screen>('home');
+  const [rewardedEventId,setRewardedEventId]=useState<number>();
+  const [personalProjectId,setPersonalProjectId]=useState<number>();
   const navigate = (next: Screen) => {
     if (next === 'assessment') setPrediction(null);
+    if (next === 'camera' && screen !== 'camera' && !(screen==='history' && historyReturn==='camera')) setCameraReturn(screen);
+    if(next==='history' && (screen==='home' || screen==='camera' || screen==='profile'))setHistoryReturn(screen);
+    if(next==='profile' && screen!=='profile' && screen!=='settings' && !(screen==='history' && historyReturn==='profile'))setProfileReturn(screen);
+    if(next==='community')setRewardedEventId(undefined);
+    if(['projects','projects-active','projects-completed','saved'].includes(next))setPersonalProjectId(undefined);
     setScreen(next);
+  };
+  const showPersonalProject=(project:UserProject)=>{
+    setPersonalProjectId(project.id);
+    setScreen(project.status==='completed'?'projects-completed':'projects-active');
   };
   useEffect(() => {
     console.log('[SNAPTURE] screen:view', screen);
@@ -216,12 +239,15 @@ function App() {
   };
 
   useEffect(() => {
+    let active = true;
     getCurrentUser().then((user) => {
-      if (user) {
-        setCurrentUser(user);
-        setScreen(user.role === 'admin' ? 'admin-dashboard' : 'home');
-      }
-    }).catch(() => undefined);
+      if (!active) return;
+      setCurrentUser(user);
+      setScreen(!user ? 'login' : user.role === 'admin' ? 'admin-dashboard' : user.overview_pending ? 'app-overview' : 'home');
+    }).catch(() => {
+      if (active) setScreen('login');
+    });
+    return () => { active = false; };
   }, []);
 
   const submitAuth = async (mode: 'login' | 'register') => {
@@ -231,6 +257,18 @@ function App() {
       setAuthError('');
       setAdminError('');
       setScreen('admin-login');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setAuthError('Enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setAuthError('Enter your password.');
+      return;
+    }
+    if (mode === 'register' && password.length < 8) {
+      setAuthError('Use at least 8 characters for your password.');
       return;
     }
     if (mode === 'register' && password !== confirmPassword) {
@@ -244,8 +282,9 @@ function App() {
         ? await loginUser(email.trim(), password)
         : await registerUser(email.trim(), password, displayName.trim(), barangay.trim());
       setCurrentUser(payload.user);
-      if (mode === 'register') showSuccess('Your SNAPTURE account has been created.', () => setScreen('home'));
-      else setScreen('home');
+      const destination=payload.user.overview_pending?'app-overview':'home';
+      if (mode === 'register') showSuccess('Your SNAPTURE account has been created.', () => setScreen(destination));
+      else setScreen(destination);
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Unable to complete authentication.');
     } finally {
@@ -274,6 +313,7 @@ function App() {
   const signOut = async () => {
     await logoutUser();
     setCurrentUser(null);
+    setRecommendationTarget(null);
     setPrediction(null);
     setCapturedUri(null);
     setFollowUpAnswer('');
@@ -336,11 +376,9 @@ function App() {
   };
 
   const startAnotherScan = () => {
-    setScene(null);
-    setPrediction(null);
+    setRecommendationTarget(null);
     setCapturedUri(null);
     setFollowUpAnswer('');
-    setSelectedRecommendation('');
     setAnalysisError('');
     navigate('camera');
   };
@@ -349,59 +387,70 @@ function App() {
     if (!prediction) return;
     setScreen('assessment');
   };
-
-  const saveRecommendation = async () => {
-    if (!prediction || !selectedRecommendation) return false;
-    if (!(await saveQuestionnaire())) return false;
-    setAnalysisBusy(true);
-    setAnalysisError('');
-    try {
-      const response = await selectRecommendation(prediction.id, selectedRecommendation);
-      setPrediction(response.prediction);
-      return true;
-    } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : 'Unable to save your selected project.');
-      return false;
-    } finally {
-      setAnalysisBusy(false);
-    }
+  const mainScreen=['home', 'community', 'learn', 'waste', 'profile', 'calendar', 'ideas', 'history', 'projects', 'projects-active', 'projects-completed', 'saved', 'settings'].includes(screen);
+  const openSavedScan=(id:number,origin:typeof scanReviewOrigin)=>{
+    setRecommendationTarget(null);
+    setSavedScanId(id);
+    setScanReviewOrigin(origin);
+    setScreen('scan-review');
   };
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
+        <MotionProvider>
+        <SnaptureDialogProvider>
+        <ResidentDraftAccount.Provider value={currentUser?.id}>
         <ProjectFlowContext.Provider value={project=>{setGuideReturnScreen(screen);setGuideProject(project);setScreen('project-guide');}}>
-        {screen === 'login' && <AuthScreen mode="login" email={email} password={password} confirmPassword={confirmPassword} displayName={displayName} barangay={barangay} setEmail={setEmail} setPassword={setPassword} setConfirmPassword={setConfirmPassword} setDisplayName={setDisplayName} setBarangay={setBarangay} onSubmit={() => submitAuth('login')} onSwitch={() => { setAuthError(''); setConfirmPassword(''); navigate('register'); }} onForgot={() => { setAuthError(''); navigate('forgot-password'); }} onBack={() => navigate('login')} error={authError} busy={authBusy} />}
-        {screen === 'register' && <AuthScreen mode="register" email={email} password={password} confirmPassword={confirmPassword} displayName={displayName} barangay={barangay} setEmail={setEmail} setPassword={setPassword} setConfirmPassword={setConfirmPassword} setDisplayName={setDisplayName} setBarangay={setBarangay} onSubmit={() => submitAuth('register')} onSwitch={() => { setAuthError(''); setConfirmPassword(''); navigate('login'); }} onForgot={() => { setAuthError(''); navigate('forgot-password'); }} onBack={() => navigate('login')} error={authError} busy={authBusy} />}
+        <ScreenTransition screen={mainScreen && screen!=='history'?'resident-tabs':screen}
+          enabled={screen!=='loading' && screen!=='camera' && screen!=='admin-login' && screen!=='admin-dashboard'} style={styles.screenContent}>
+        {screen === 'loading' && <View style={styles.sessionLoading}>
+          <Text style={styles.authBrandName}>SNAPTURE</Text>
+          <LoadingState label="Loading your account…"/>
+        </View>}
+        {screen === 'login' && <AuthScreen mode="login" email={email} password={password} confirmPassword={confirmPassword} displayName={displayName} barangay={barangay} setEmail={value=>{setEmail(value);setAuthError('');}} setPassword={value=>{setPassword(value);setAuthError('');}} setConfirmPassword={value=>{setConfirmPassword(value);setAuthError('');}} setDisplayName={setDisplayName} setBarangay={setBarangay} onSubmit={() => submitAuth('login')} onSwitch={() => { setAuthError(''); setPassword(''); setConfirmPassword(''); navigate('register'); }} onForgot={() => { setAuthError(''); navigate('forgot-password'); }} onBack={() => { setAuthError(''); setPassword(''); setConfirmPassword(''); navigate('login'); }} error={authError} busy={authBusy} />}
+        {screen === 'register' && <AuthScreen mode="register" email={email} password={password} confirmPassword={confirmPassword} displayName={displayName} barangay={barangay} setEmail={value=>{setEmail(value);setAuthError('');}} setPassword={value=>{setPassword(value);setAuthError('');}} setConfirmPassword={value=>{setConfirmPassword(value);setAuthError('');}} setDisplayName={setDisplayName} setBarangay={setBarangay} onSubmit={() => submitAuth('register')} onSwitch={() => { setAuthError(''); setPassword(''); setConfirmPassword(''); navigate('login'); }} onForgot={() => { setAuthError(''); navigate('forgot-password'); }} onBack={() => { setAuthError(''); setPassword(''); setConfirmPassword(''); navigate('login'); }} error={authError} busy={authBusy} />}
         {screen === 'forgot-password' && <ForgotPasswordScreen email={email} setEmail={setEmail} onBack={() => navigate('login')} />}
         {screen === 'admin-login' && <AdminLoginScreen identifier={adminIdentifier} password={adminPassword} setIdentifier={setAdminIdentifier} setPassword={setAdminPassword} onSubmit={submitAdminAuth} onBack={() => navigate('login')} error={adminError} busy={adminBusy} />}
         {screen === 'admin-dashboard' && <AdminDashboardScreen user={currentUser} onLogout={signOut} />}
-        {['home', 'learn', 'references', 'waste', 'profile', 'calendar', 'ideas', 'history', 'projects', 'projects-completed', 'saved', 'settings'].includes(screen) && <MainShell screen={screen} navigate={navigate} user={currentUser} onUserChange={setCurrentUser} onLogout={signOut} onCategory={openCategory} onOpenScan={id=>{setSavedScanId(id);setScreen('scan-review');}} />}
-        {screen==='scan-review' && savedScanId!==null && <SavedScanReview key={savedScanId} id={savedScanId} onBack={()=>navigate('history')} onRetry={startAnotherScan} onOpenGuide={async(value,ideaId)=>{const response=await startProject(value.id,ideaId);setGuideReturnScreen('scan-review');setGuideProject(response.project);setScreen('project-guide');}}/>}
+        {screen === 'app-overview' && <AppOverview onFinish={async()=>{
+          await finishAppOverview();
+          setCurrentUser(user=>user?{...user,overview_pending:false}:user);
+          setScreen('home');
+        }}/>}
+        {mainScreen && <MainShell screen={screen} navigate={navigate} historyReturn={historyReturn} user={currentUser} onUserChange={setCurrentUser} onLogout={signOut} onCategory={openCategory} onOpenScan={id=>openSavedScan(id,'history')} onOpenSavedRecommendation={id=>openSavedScan(id,screen==='projects-active'?'projects-active':'saved')}
+          eventId={rewardedEventId} projectId={personalProjectId} onViewCompleted={showPersonalProject} onProfileBack={()=>setScreen(profileReturn)}
+          onViewEvent={id=>{setRewardedEventId(id);setScreen('community');}} />}
+        {screen==='upcycling-recommendations' && recommendationTarget && <UpcyclingRecommendations prediction={recommendationTarget.prediction} intent={recommendationTarget.intent} onBack={()=>setScreen(recommendationTarget.returnScreen)}/>}
+        {screen==='scan-review' && savedScanId!==null && <SavedScanReview onOpenProject={showPersonalProject} onProceed={openRecommendations} resumeReview={recommendationTarget?.returnScreen==='scan-review' && recommendationTarget.historyId===savedScanId?recommendationTarget.prediction:undefined} key={savedScanId} id={savedScanId} openSavedMatches={scanReviewOrigin!=='history'} onBack={()=>navigate(scanReviewOrigin)} onRetry={startAnotherScan} onOpenGuide={async(value,ideaId)=>{const response=await startProject(value.id,ideaId);setGuideReturnScreen('scan-review');setGuideProject(response.project);setScreen('project-guide');}}/>}
         {screen === 'material-detail' && selectedCategory && <MaterialDetailScreen label={selectedCategory} navigate={navigate} onBack={() => navigate(categoryReturn)} />}
-        {screen === 'camera' && <NativeCameraScreen onManual={() => { setScene(null); navigate('assessment'); }} onBack={() => navigate('home')} onCaptured={(uri, frame) => { setCapturedUri(uri); setCaptureFrame(frame); requestIdRef.current = 'scan_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2); setScene(null); setPrediction(null); setAnalysisError(''); navigate('quality'); }} />}
+        {screen === 'camera' && <ScanSession onHistory={()=>navigate('history')} onBack={()=>navigate(cameraReturn)} onCancel={()=>navigate('home')} onManual={()=>{setPrediction(null);setScene(null);navigate('assessment');}} onComplete={value=>{setScene(value);setRecommendationTarget(null);setPrediction(null);setScreen('scene-result');}} renderCamera={(capture,back,hint)=><NativeCameraScreen hint={hint} onBack={back} onCaptured={capture} onManual={()=>{setPrediction(null);setScene(null);navigate('assessment');}}/>}/>}
         {screen === 'quality' && <LiveQualityScreen key={capturedUri || 'empty'} photoUri={capturedUri} frame={captureFrame} error={analysisError} analyzing={analysisBusy} onBack={() => { if (!analysisBusy) navigate('camera'); }} onContinue={async () => { if (await analyzeCapturedPhoto()) navigate('scene-result'); }} />}
-        {screen === 'scene-result' && scene && <SceneResults key={scene.id} initial={scene} onSceneChange={setScene} onBack={() => navigate('history')} onReview={(value) => { setPrediction(value); setScreen('assessment'); }} onRetry={startAnotherScan} onOpenGuide={async (value, ideaId) => { const response = await startProject(value.id,ideaId); setGuideReturnScreen('scene-result');setGuideProject(response.project); setScreen('project-guide'); }} />}
+        {screen === 'scene-result' && scene && <SceneResults selectedPredictionId={recommendationTarget?.returnScreen==='scene-result'?recommendationTarget.prediction.id:undefined} onProceed={openRecommendations} key={scene.id} initial={scene} onSceneChange={setScene} onBack={() => navigate('history')} onReview={(value) => { setRecommendationTarget(null); setPrediction(value); setScreen('assessment'); }} onRetry={startAnotherScan} onSaveRecommendations={()=>navigate('projects-active')} onOpenGuide={async (value, ideaId) => { const response = await startProject(value.id,ideaId); setGuideReturnScreen('scene-result');setGuideProject(response.project); setScreen('project-guide'); }} />}
         {screen === 'project-ideas' && guideProject && <ProjectFlowPage title="Upcycling ideas" scroll disabled={projectFlowBusy} backLabel="Back to current idea" onBack={()=>setScreen('project-guide')} onClose={()=>setScreen(guideReturnScreen)}><ProjectIdeaPicker project={guideProject} onBusyChange={setProjectFlowBusy} onCancel={()=>setScreen('project-guide')} onChanged={updated=>{setGuideProject(updated);setScreen('project-guide');}}/></ProjectFlowPage>}
-        {screen === 'project-guide' && guideProject && <ProjectFlowPage title="Step-by-Step Guide" disabled={projectFlowBusy} backLabel="Back to recommendations" onBack={()=>setScreen(guideReturnScreen)} onClose={()=>setScreen(guideReturnScreen)}><ProjectGuide directCompletion key={guideProject.id} project={guideProject} onBusyChange={setProjectFlowBusy} onChangeIdea={()=>setScreen('project-ideas')} onDone={() => navigate('projects-completed')} onStep={async (id, index, completed) => { const response = await setProjectStep(id, index, completed); setGuideProject(response.project); return response.project; }} onRestart={async id => { const response = await restartProject(id); setGuideProject(response.project); return response.project; }} /></ProjectFlowPage>}
-        {screen === 'result' && <LiveResultScreen photoUri={prediction?.image_url?imageUrl(prediction.image_url):null} prediction={prediction} error={analysisError} onBack={() => navigate('quality')} onContinue={continueFromResult} />}
-        {screen === 'assessment' && <AssessmentScreen prediction={prediction} onChange={value=>{setPrediction(value);setScene(old=>old?{...old,items:old.items.map(item=>item.prediction.id===value.id?{...item,prediction:value}:item)}:old);}} onBack={() => navigate(scene ? 'scene-result' : prediction?.input_method === 'camera' ? 'result' : 'home')} onSaved={() => navigate('saved')} onRetry={startAnotherScan} onManualReset={() => { setPrediction(null); setScene(null); }} />}
+        {screen === 'project-guide' && guideProject && <ProjectFlowPage title="Step-by-Step Guide" disabled={projectFlowBusy} backLabel="Back to recommendations" onBack={()=>setScreen(guideReturnScreen)} onClose={()=>setScreen(guideReturnScreen)}><ProjectGuide directCompletion onViewCompleted={showPersonalProject} key={guideProject.id} project={guideProject} onPhotoChange={setGuideProject} onBusyChange={setProjectFlowBusy} onChangeIdea={()=>setScreen('project-ideas')} onDone={() => navigate(guideProject.status==='completed'?'projects-completed':'projects')} onStep={async (id, index, completed) => { const response = await setProjectStep(id, index, completed); setGuideProject(response.project); return response.project; }} onRestart={async id => { const response = await restartProject(id); setGuideProject(response.project); return response.project; }} /></ProjectFlowPage>}
+        {screen === 'result' && <LiveResultScreen photoUri={prediction?.image_url || null} prediction={prediction} error={analysisError} onBack={() => navigate('quality')} onContinue={continueFromResult} />}
+        {screen === 'assessment' && <AssessmentScreen onProceed={openRecommendations} prediction={prediction} onChange={value=>{setRecommendationTarget(null);setPrediction(value);setScene(old=>old?{...old,items:old.items.map(item=>item.prediction.id===value.id?{...item,prediction:value}:item)}:old);}} onBack={() => navigate(scene ? 'scene-result' : prediction?.input_method === 'camera' ? 'result' : 'home')} onSaved={() => navigate('saved')} onRetry={startAnotherScan} onManualReset={() => { setRecommendationTarget(null); setPrediction(null); setScene(null); }} />}
         {screen === 'questions' && <LiveQuestionsScreen quantity={quantity} setQuantity={setQuantity} condition={condition} setCondition={setCondition} previousContents={previousContents} setPreviousContents={setPreviousContents} availableMaterials={availableMaterials} setAvailableMaterials={setAvailableMaterials} prompt={followUpPromptFor(prediction)} answer={followUpAnswer} setAnswer={setFollowUpAnswer} error={analysisError} busy={analysisBusy} onBack={() => navigate('result')} onContinue={async () => { if (await saveQuestionnaire()) navigate('safety'); }} />}
-        {screen === 'safety' && <LiveSafetyScreen prediction={prediction} error={analysisError} onBack={() => navigate('questions')} onContinue={() => navigate('recommendations')} onRetry={startAnotherScan} />}
-        {screen === 'recommendations' && <LiveRecommendationsScreen prediction={prediction} selected={selectedRecommendation} setSelected={setSelectedRecommendation} quantity={quantity} setQuantity={setQuantity} busy={analysisBusy} error={analysisError} onBack={() => navigate(followUpPromptFor(prediction) ? 'safety' : 'result')} onRetry={startAnotherScan} onSave={async () => { if (await saveRecommendation()) showSuccess('Your selected project has been saved to your ideas.', () => navigate('saved')); }} />}
+        {screen === 'safety' && <LiveSafetyScreen prediction={prediction} error={analysisError} onBack={() => navigate('questions')} onContinue={() => {if(prediction)openRecommendations(prediction);}} onRetry={startAnotherScan} />}
+        {screen === 'recommendations' && prediction && <SimplePage title="Item screening" onBack={()=>navigate('assessment')}><ScreeningOutcome prediction={prediction} onProceed={openRecommendations}/></SimplePage>}
+        </ScreenTransition>
         {successDialog}
         </ProjectFlowContext.Provider>
+        </ResidentDraftAccount.Provider>
+        </SnaptureDialogProvider>
+        </MotionProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-function AuthDecoratedPage({ children }: { children: React.ReactNode }) {
+function AuthDecoratedPage({ children, contentStyle }: { children: React.ReactNode; contentStyle?: React.ComponentProps<typeof ScrollView>['contentContainerStyle'] }) {
   return <View style={styles.authDecoratedScreen}>
     <View pointerEvents="none" style={styles.authDecorationTop} />
     <View pointerEvents="none" style={styles.authDecorationBottom} />
-    <ScrollView style={styles.authScroll} contentContainerStyle={styles.authPage} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.authScroll} contentContainerStyle={contentStyle ?? styles.authPage} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   </View>;
@@ -409,38 +458,73 @@ function AuthDecoratedPage({ children }: { children: React.ReactNode }) {
 
 function AuthScreen({ mode, email, password, confirmPassword, displayName, barangay, setEmail, setPassword, setConfirmPassword, setDisplayName, setBarangay, onSubmit, onSwitch, onForgot, onBack, error, busy }: { mode: 'login' | 'register'; email: string; password: string; confirmPassword: string; displayName: string; barangay: string; setEmail: (value: string) => void; setPassword: (value: string) => void; setConfirmPassword: (value: string) => void; setDisplayName: (value: string) => void; setBarangay: (value: string) => void; onSubmit: () => void; onSwitch: () => void; onForgot: () => void; onBack: () => void; error: string; busy: boolean }) {
   const isLogin = mode === 'login';
-  const isAdminShortcut = isLogin && email.trim().toLowerCase() === 'admin';
-  return <AuthDecoratedPage>
-    {!isLogin ? <Pressable onPress={onBack} style={styles.backButton}><Text style={styles.backText}>‹</Text></Pressable> : null}
-    <View style={[styles.authBrandBlock, isLogin && styles.authBrandBlockLogin]}>
-      <View style={styles.authBrandLogo}><Leaf size={54} color="#176b45" fill="#d9efdf" strokeWidth={2} /></View>
+  const [barangayPickerOpen, setBarangayPickerOpen] = useState(false);
+  const [editedNickname, setEditedNickname] = useState(false);
+  const [profileDetailsOpen, setProfileDetailsOpen] = useState(false);
+  const [focusedField, setFocusedField] = useState('');
+  const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const confirmInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const nicknameTaken = !isLogin && error === 'Nickname already taken.';
+  const showProfileDetails = profileDetailsOpen || (nicknameTaken && !editedNickname);
+  const passwordsDiffer = !isLogin && confirmPassword.length > 0 && password !== confirmPassword;
+  const fieldFocus = (name: string) => ({
+    onFocus: () => setFocusedField(name),
+    onBlur: () => setFocusedField(previous => previous === name ? '' : previous),
+  });
+  const fieldStyle = (name: string) => [styles.input, styles.residentAuthInput, focusedField === name && styles.residentAuthFocus];
+  const submit = () => {
+    if (busy) return;
+    setEditedNickname(false);
+    Keyboard.dismiss();
+    onSubmit();
+  };
+  return <AuthDecoratedPage contentStyle={[styles.residentAuthContent,isLogin && styles.residentAuthCentered]}>
+    <View style={styles.residentAuthLayout}>
+    {!isLogin ? <Pressable accessibilityRole="button" accessibilityLabel="Back to log in" disabled={busy} onPress={onBack} style={[styles.backButton, styles.residentAuthBack]}><Text style={styles.backText}>‹</Text></Pressable> : null}
+    <View style={styles.authBrandBlock}>
+      <View style={styles.authBrandLogo}><Leaf size={isLogin ? 38 : 30} color="#176b45" strokeWidth={1.9} /></View>
       <Text style={styles.authBrandName}>SNAPTURE</Text>
-      <Text style={styles.authBrandTagline}>Give waste another purpose.</Text>
-      <Text style={styles.authBrandIntro}>{isLogin ? 'Identify. Assess. Reuse.\nA safer way to turn household waste into something useful.' : 'Create an account to save your scans and history.'}</Text>
+      <Text accessibilityRole="header" style={styles.residentAuthTitle}>{isLogin ? 'Resident log in' : 'Create your account'}</Text>
+      {!isLogin && <Text style={styles.residentAuthIntro}>Save your scans and projects in one place.</Text>}
     </View>
-    {!isLogin ? <><Text style={styles.authTitle}>Create your account</Text><Text style={styles.authSubtitle}>Save your scans and projects in one place.</Text></> : null}
-    <View style={styles.formCard}>
+    <View>
       <Text style={styles.inputLabel}>Email address</Text>
-      <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor="#9aa9a0" autoCapitalize="none" keyboardType="email-address" style={styles.input} />
+      <TextInput accessibilityLabel="Email address" autoComplete="email" value={email} onChangeText={setEmail} editable={!busy} placeholder="you@example.com" placeholderTextColor="#63756a" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="next" submitBehavior="submit" onSubmitEditing={()=>passwordInput.current?.focus()} {...fieldFocus('email')} style={fieldStyle('email')} />
       <Text style={styles.inputLabel}>Password</Text>
-      <PasswordField key={`${mode}-password`} label="Password" value={password} onChangeText={setPassword} placeholder="Enter your password" newPassword={!isLogin} style={styles.input} />
-      {isLogin ? <Pressable onPress={onForgot} style={styles.forgotButton}><Text style={styles.forgotText}>Forgot password?</Text></Pressable> : <>
+      <PasswordField key={`${mode}-password`} inputRef={passwordInput} label="Password" value={password} onChangeText={setPassword} editable={!busy} placeholder="Enter your password" newPassword={!isLogin} style={fieldStyle('password')}
+        keyboardProps={{...fieldFocus('password'),returnKeyType:isLogin?'go':'next',submitBehavior:'submit',onSubmitEditing:isLogin?submit:()=>confirmInput.current?.focus()}} />
+      {isLogin ? <Pressable accessibilityRole="button" disabled={busy} onPress={onForgot} style={styles.residentAuthLink}><Text style={styles.residentAuthLinkText}>Forgot password?</Text></Pressable> : <>
+        <Text style={styles.residentAuthHint}>At least 8 characters.</Text>
         <Text style={styles.inputLabel}>Confirm password</Text>
-        <PasswordField label="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" newPassword style={styles.input} />
+        <PasswordField inputRef={confirmInput} label="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} editable={!busy} placeholder="Re-enter your password" newPassword style={[fieldStyle('confirm'), passwordsDiffer && styles.residentAuthInvalid]} keyboardProps={{...fieldFocus('confirm'),returnKeyType:'done'}} />
+        {passwordsDiffer && <Text accessibilityLiveRegion="polite" style={styles.authError}>Passwords do not match.</Text>}
       </>}
       {!isLogin ? <>
-        <Text style={styles.inputLabel}>Your name (optional)</Text>
-        <TextInput value={displayName} onChangeText={setDisplayName} placeholder="How should we greet you?" placeholderTextColor="#9aa9a0" style={styles.input} maxLength={120} />
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:showProfileDetails}} disabled={busy}
+          onPress={() => { setEditedNickname(true); setProfileDetailsOpen(!showProfileDetails); }} style={styles.residentAuthDisclosure}>
+          <Text style={styles.residentAuthSection}>Profile details (optional)</Text>
+          <ChevronDown size={19} color={COLORS.primary} style={showProfileDetails && {transform:[{rotate:'180deg'}]}} />
+        </Pressable>
+        {showProfileDetails && <>
+        <Text style={styles.inputLabel}>Nickname (optional)</Text>
+        <TextInput accessibilityLabel="Nickname (optional)" value={displayName} onChangeText={value => { setDisplayName(value); setEditedNickname(true); setProfileDetailsOpen(true); }} editable={!busy} placeholder="Your nickname" placeholderTextColor="#63756a" {...fieldFocus('nickname')} style={fieldStyle('nickname')} maxLength={120} />
+        {nicknameTaken && !editedNickname && <Text accessibilityRole="alert" style={styles.authError}>{error}</Text>}
         <Text style={styles.inputLabel}>Barangay (optional)</Text>
-        <TextInput value={barangay} onChangeText={setBarangay} placeholder="Barangay name only" placeholderTextColor="#9aa9a0" style={styles.input} maxLength={120} autoCapitalize="words" />
-        <Text style={styles.formHint}>A verified barangay list is not available yet. Please do not enter a street address.</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={barangay ? `Barangay: ${barangay}` : 'Select barangay'} disabled={busy}
+          onPress={() => { Keyboard.dismiss(); setBarangayPickerOpen(true); }} style={[styles.input, styles.residentAuthInput, styles.barangaySelect]}>
+          <Text style={{color: barangay ? COLORS.text : COLORS.muted}}>{barangay || 'Select your barangay'}</Text>
+          <ChevronDown size={19} color={COLORS.muted} />
+        </Pressable>
+        {barangay ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => setBarangay('')} style={styles.residentAuthLink}><Text style={styles.residentAuthLinkText}>Clear barangay</Text></Pressable> : null}
+        <BarangayPickerModal visible={barangayPickerOpen} selected={barangay} onClose={() => setBarangayPickerOpen(false)} onSelect={value => { setBarangay(value); setBarangayPickerOpen(false); }} />
+        </>}
       </> : null}
-      {error ? <Text style={styles.authError}>{error}</Text> : null}
-      <PrimaryButton label={busy ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'} onPress={onSubmit} disabled={busy || !email.trim() || (!isAdminShortcut && !password) || (!isLogin && !confirmPassword)} />
-      <View style={styles.orRow}><View style={styles.divider} /><Text style={styles.orText}>or</Text><View style={styles.divider} /></View>
-      <SecondaryButton label="Google sign-in (setup required)" onPress={() => Alert.alert('Google sign-in', 'Google authentication is not configured yet. Use email and password for now.')} />
+      {error && !nicknameTaken && !(passwordsDiffer && error.startsWith('Passwords do not match')) ? <Text accessibilityRole="alert" style={styles.authError}>{error}</Text> : null}
+      <PrimaryButton label={busy ? (isLogin ? 'Logging in…' : 'Creating account…') : isLogin ? 'Log in' : 'Create account'} onPress={submit} disabled={busy} />
     </View>
-    <Pressable onPress={onSwitch} style={styles.textButton}><Text style={styles.textButtonLabel}>{isLogin ? 'New to SNAPTURE? ' : 'Already registered? '}<Text style={styles.textButtonStrong}>{isLogin ? 'Create an account' : 'Log in'}</Text></Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={busy} onPress={onSwitch} style={[styles.textButton, styles.residentAuthSwitch]}><Text style={styles.textButtonLabel}>{isLogin ? 'New to SNAPTURE? ' : 'Already have an account? '}<Text style={styles.textButtonStrong}>{isLogin ? 'Create an account' : 'Log in'}</Text></Text></Pressable>
+    <ResidentPolicies registering={!isLogin} disabled={busy}/>
+    </View>
   </AuthDecoratedPage>;
 }
 
@@ -541,10 +625,10 @@ function AdminLoginScreen({ identifier, password, setIdentifier, setPassword, on
     <Text style={styles.authSubtitle}>Use your SNAPTURE administrator account to manage the system.</Text>
     <View style={styles.formCard}>
       <Text style={styles.inputLabel}>Username or email</Text>
-      <TextInput value={identifier} onChangeText={setIdentifier} placeholder="admin" placeholderTextColor="#9aa9a0" autoCapitalize="none" style={styles.input} />
+      <TextInput accessibilityLabel="Username or email" autoComplete="username" value={identifier} onChangeText={setIdentifier} placeholder="admin" placeholderTextColor="#9aa9a0" autoCapitalize="none" style={styles.input} />
       <Text style={styles.inputLabel}>Administrator password</Text>
-      <TextInput value={password} onChangeText={setPassword} placeholder="Enter your password" placeholderTextColor="#9aa9a0" secureTextEntry style={styles.input} />
-      {error ? <Text style={styles.authError}>{error}</Text> : null}
+      <PasswordField label="Administrator password" value={password} onChangeText={setPassword} placeholder="Enter your password" style={styles.input} />
+      {error ? <Text accessibilityRole="alert" style={styles.authError}>{error}</Text> : null}
       <PrimaryButton label={busy ? 'Signing in...' : 'Sign in as administrator'} onPress={onSubmit} disabled={busy || !identifier.trim() || !password} />
       <SecondaryButton label="Back to user login" onPress={onBack} disabled={busy} />
     </View>
@@ -583,7 +667,7 @@ function AdminDashboardScreen({ user, onLogout }: { user: ApiUser | null; onLogo
     <View style={styles.privacyNotice}><Text style={styles.privacyNoticeTitle}>Privacy-first view</Text><Text style={styles.privacyNoticeText}>Activity is anonymized here. Open a record only when you need to evaluate a model result.</Text></View>
     <AdminScorecards />
     {error ? <View style={styles.adminErrorCard}><Text style={styles.authError}>{error}</Text><SecondaryButton label="Try again" onPress={loadOverview} disabled={loading} /></View> : null}
-    {loading && !overview ? <View style={styles.emptyState}><Text style={styles.emptyTitle}>Loading dashboard...</Text><Text style={styles.emptyText}>Fetching privacy-safe system statistics.</Text></View> : null}
+    {loading && !overview ? <LoadingState label="Loading dashboard…"/> : null}
     {overview ? <>
       <View style={styles.adminMetricGrid}>
         <View style={styles.adminMetricCard}><Text style={styles.adminMetricValue}>{overview.users_count}</Text><Text style={styles.adminMetricLabel}>Registered users</Text></View>
@@ -600,16 +684,17 @@ function AdminDashboardScreen({ user, onLogout }: { user: ApiUser | null; onLogo
   </ScrollView></View>;
 }
 
-function MainShell({ screen, navigate, user, onUserChange, onLogout, onCategory, onOpenScan }: { screen: Screen; navigate: (next: Screen) => void; user: ApiUser | null; onUserChange: (user: ApiUser) => void; onLogout: () => void; onCategory: (label: string) => void; onOpenScan:(id:number)=>void }) {
-  if (screen === 'history') return <HistoryScreen navigate={navigate} onOpenScan={onOpenScan} />;
-  return <MainExperience screen={screen as MainRoute} navigate={navigate} user={user} onUserChange={onUserChange} onLogout={onLogout} onCategory={onCategory} />;
+function MainShell({ screen, navigate, onOpenScan, historyReturn, ...experience }: Omit<React.ComponentProps<typeof MainExperience>, 'screen' | 'navigate'> & {
+  screen:Screen;navigate:(next:Screen)=>void;onOpenScan:(id:number)=>void;historyReturn:'home'|'camera'|'profile';
+}) {
+  if (screen === 'history') return <HistoryScreen navigate={navigate} onOpenScan={onOpenScan} historyReturn={historyReturn} />;
+  return <MainExperience screen={screen as MainRoute} navigate={navigate} {...experience}/>;
 }
 
 function MaterialDetailScreen({ label, navigate, onBack }: { label: string; navigate: (next: Screen) => void; onBack: () => void }) {
   const [guide, setGuide] = useState<MaterialGuide | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const category = DISPLAY_CATEGORIES.find((item) => CATEGORY_LABELS[item.name] === label);
 
   const loadGuide = useCallback(() => {
     setLoading(true);
@@ -621,19 +706,13 @@ function MaterialDetailScreen({ label, navigate, onBack }: { label: string; navi
     loadGuide();
   }, [loadGuide]);
 
-  return <SimplePage title={guide?.title || category?.name || 'Material guide'} onBack={onBack}>
-    {error ? <Text style={styles.libraryNote}>The guide could not be loaded from the server. Start the backend and try again.</Text> : null}
+  return <SimplePage title={SCAN_MATERIAL_NAMES[label] || guide?.short_title || guide?.title || 'Material guide'} onBack={onBack}>
     {guide ? <>
-      <View style={styles.guideHero}><View style={[styles.guideIcon, { backgroundColor: category?.color || '#e6f4df' }]}><CategoryGlyph kind={category?.glyph} size={48} /></View><View style={styles.guideHeroCopy}><Text style={styles.guideTitle}>{guide.title}</Text><Text style={styles.guideDescription}>{guide.description}</Text></View></View>
-      <View style={styles.guideStatus}><Text style={styles.guideStatusTitle}>Before you act</Text><Text style={styles.guideStatusText}>{guide.model_status}</Text></View>
-      <InfoCard title="Common examples" items={guide.examples.length ? guide.examples : ['Examples are not available yet.']} />
-      <InfoCard title="Preparation" items={guide.preparation} />
-      <View style={styles.infoCard}><Text style={styles.infoTitle}>Recycling guidance</Text><Text style={styles.infoText}>{guide.recycling}</Text><Text style={[styles.infoTitle, styles.infoTitleSpacing]}>Disposal guidance</Text><Text style={styles.infoText}>{guide.disposal}</Text></View>
-      <Text style={[styles.sectionTitle, styles.guideSectionTitle]}>Reuse &amp; upcycling ideas</Text>
-      {guide.upcycling.map((recommendation) => <View key={recommendation.id} style={styles.recommendationCard}><View style={styles.projectIcon}><Text style={styles.projectIconText}>Idea</Text></View><View style={styles.projectCopy}><Text style={styles.projectTitle}>{recommendation.title}</Text><Text style={styles.projectDescription}>{recommendation.summary}</Text><Text style={styles.projectMaterials}>{recommendation.materials.join(' • ')}</Text></View></View>)}
-      <MaterialIdeaReferences ideas={guide.idea_references || []} material={guide.title} label={guide.label}/>
+      <MaterialConditionGuide guide={guide}/>
+      <MaterialIdeaReferences heading="Reuse & upcycling ideas" showThumbnails compactDetails
+        ideas={guide.home_tutorials || []} material={guide.title} label={guide.label}/>
       <PrimaryButton label="Scan this material" onPress={() => navigate('camera')} />
-    </> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>{loading ? 'Loading material guide...' : 'Material guide unavailable'}</Text><Text style={styles.emptyText}>{error || 'The guide includes preparation, recycling, disposal, and project ideas.'}</Text>{!loading ? <SecondaryButton label="Try again" onPress={loadGuide} /> : null}</View>}
+    </> : loading ? <LoadingState label="Loading guide…"/> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>Guide unavailable</Text>{error ? <Text style={styles.emptyText}>{error}</Text> : null}<SecondaryButton label="Try again" onPress={loadGuide} /></View>}
   </SimplePage>;
 }
 
@@ -643,7 +722,7 @@ function toImageUri(uri: string) {
     : `file://${uri}`;
 }
 
-function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => void; onCaptured: (uri: string, frame?: CaptureFrame) => void; onManual: () => void }) {
+function NativeCameraScreen({ onBack, onCaptured, onManual, hint }: { hint?:string; onBack: () => void; onCaptured: (uri: string, frame?: CaptureFrame) => void; onManual: () => void }) {
   const [cameraPosition, setCameraPosition] = useState<'back' | 'front'>('back');
   const [flashMode, setFlashMode] = useState<'off' | 'on' | 'auto'>('off');
   const [flashStatusVisible, setFlashStatusVisible] = useState(false);
@@ -663,15 +742,15 @@ function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => vo
   const [sessionError, setSessionError] = useState('');
   const [cameraReady, setCameraReady] = useState(false);
   const [guideFrame,setGuideFrame]=useState<CaptureFrame|undefined>();
+  const pickingPhoto = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const torchModeRef = useRef<'on' | 'off' | null>('off');
   const flashSupported = cameraPosition === 'back' && Boolean(device?.hasFlash || device?.hasTorch);
   const torchSupported = cameraPosition === 'back' && Boolean(device?.hasTorch);
-
-  useEffect(() => {
-    if (!hasPermission && canRequestPermission) {
-      requestPermission().catch(() => undefined);
-    }
-  }, [canRequestPermission, hasPermission, requestPermission]);
 
   // Keep the physical torch in sync with the selected flash mode. Auto uses
   // the capture flash only; it must not enable the continuous torch. We use
@@ -695,35 +774,40 @@ function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => vo
   }, [cameraReady, flashMode, torchSupported]);
 
   const capture = async () => {
-    if (!device || busy || !guideFrame) return;
+    if (!device || !cameraReady || pickingPhoto.current || !guideFrame) return;
     const frameAtCapture={...guideFrame};
+    pickingPhoto.current = true;
     setBusy(true);
     setError('');
     console.log('[SNAPTURE] camera:capture:start', { cameraPosition, flashMode });
     try {
       // The capture setting controls the flash at the instant the photo is taken.
-      // The Camera `torchMode` prop below keeps the light on while previewing.
       const photo = await photoOutput.capturePhotoToFile(
         { flashMode: device?.hasFlash ? flashMode : 'off' },
         {},
       );
       console.log('[SNAPTURE] camera:capture:success');
-      onCaptured(photo.filePath,frameAtCapture);
+      if (active.current) onCaptured(photo.filePath,frameAtCapture);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'Unable to capture a photo.';
       console.error('[SNAPTURE] camera:capture:error', message);
       setError(message);
     } finally {
-      setBusy(false);
+      pickingPhoto.current = false;
+      if (active.current) setBusy(false);
     }
   };
 
   const selectFromGallery = () => {
+    if (pickingPhoto.current) return;
+    pickingPhoto.current = true;
     setError('');
     console.log('[SNAPTURE] gallery:open');
     launchImageLibrary(
       { mediaType: 'photo', selectionLimit: 1, includeBase64: false },
       (response) => {
+        pickingPhoto.current = false;
+        if (!active.current) return;
         if (response.didCancel) return;
         if (response.errorCode) {
           setError(response.errorMessage || 'Unable to open the photo gallery.');
@@ -741,6 +825,8 @@ function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => vo
   };
 
   const toggleCamera = () => {
+    if (pickingPhoto.current) return;
+    setCameraReady(false);
     hideFlashStatus();
     if (cameraPosition === 'back') {
       cameraRef.current?.controller?.setTorchMode('off').catch(() => undefined);
@@ -779,7 +865,8 @@ function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => vo
       setError(`Flash could not be enabled: ${message}`);
       return;
     }
-    setSessionError(message);
+    setCameraReady(false);
+    setSessionError(message || 'Camera failed to start');
     setError('The camera could not start on this device. Check Android camera privacy or device-policy settings, then try again.');
   };
 
@@ -788,7 +875,7 @@ function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => vo
   }
 
   if (!device) {
-    return <View style={styles.cameraPermissionPage}><Pressable onPress={onBack}><Text style={styles.cameraHeaderIcon}>Back</Text></Pressable><Text style={styles.cameraPermissionTitle}>Camera unavailable</Text><Text style={styles.cameraPermissionText}>No rear camera was detected on this device or emulator.</Text></View>;
+    return <View style={styles.cameraPermissionPage}><Pressable onPress={onBack}><Text style={styles.cameraHeaderIcon}>Back</Text></Pressable><Text style={styles.cameraPermissionTitle}>Camera unavailable</Text><Text style={styles.cameraPermissionText}>{`No ${cameraPosition === 'back' ? 'rear' : 'front'} camera was detected on this device or emulator.`}</Text></View>;
   }
 
   if (sessionError) {
@@ -797,16 +884,43 @@ function NativeCameraScreen({ onBack, onCaptured, onManual }: { onBack: () => vo
 
   const flashModeLabel = flashMode === 'on' ? 'On' : flashMode === 'auto' ? 'Auto' : 'Off';
   return <View style={styles.cameraPage}>
-    <View style={styles.cameraHeader}><Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back"><Text style={styles.cameraBackIcon}>‹</Text></Pressable><Text style={styles.cameraHeaderTitle}>Scan waste</Text><Pressable onPress={cycleFlashMode} disabled={!flashSupported} hitSlop={8} accessibilityRole="button" accessibilityLabel={flashSupported ? `Flash: ${flashModeLabel}` : 'Flash unavailable'}><View style={[styles.flashIconWrap, !flashSupported && styles.buttonDisabled]}>{flashMode === 'off' ? <ZapOff color="#fff" size={28} /> : <Zap color={flashMode === 'on' ? '#ffd21f' : '#fff'} size={28} />}{flashMode === 'auto' ? <Text style={styles.flashAutoLetter}>A</Text> : null}</View></Pressable></View>
+    <View style={styles.cameraHeader}>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back"
+        style={({pressed})=>[styles.cameraHeaderButton,pressed && styles.cameraControlPressed]}>
+        <ChevronLeft color="#fff" size={26} accessible={false}/>
+      </Pressable>
+      <Text accessibilityRole="header" style={styles.cameraHeaderTitle}>Scan waste</Text>
+      <Pressable onPress={cycleFlashMode} disabled={!flashSupported} accessibilityRole="button"
+        accessibilityLabel={flashSupported ? `Flash: ${flashModeLabel}` : 'Flash unavailable'}
+        style={({pressed})=>[styles.cameraHeaderButton,!flashSupported && styles.buttonDisabled,pressed && styles.cameraControlPressed]}>
+        {flashMode === 'off' ? <ZapOff color="#fff" size={24} /> : <Zap color={flashMode === 'on' ? '#ffd21f' : '#fff'} size={24} />}
+        {flashMode === 'auto' ? <Text style={styles.flashAutoLetter}>A</Text> : null}
+      </Pressable>
+    </View>
     <View style={styles.cameraPreview} accessibilityLabel="Camera framing area" onLayout={event=>{const {width,height}=event.nativeEvent.layout;setGuideFrame(cameraGuideFrame(width,height));}}>
-      <Camera ref={cameraRef} key={device.id} style={StyleSheet.absoluteFill} resizeMode="cover" implementationMode="compatible" orientationSource="interface" device={device} outputs={[photoOutput]} isActive={!sessionError} onStarted={() => { console.log('[SNAPTURE] camera:ready'); setCameraReady(true); }} onStopped={() => { console.log('[SNAPTURE] camera:stopped'); setCameraReady(false); }} onError={(reason) => { console.error('[SNAPTURE] camera:session_error', reason.message); handleSessionError(reason); }} />
+      <Camera ref={cameraRef} key={device.id} style={StyleSheet.absoluteFill} resizeMode="cover" implementationMode="compatible" orientationSource="interface" device={device} outputs={[photoOutput]} enableNativeTapToFocusGesture isActive={!sessionError} onStarted={() => { console.log('[SNAPTURE] camera:ready'); setCameraReady(true); }} onStopped={() => { console.log('[SNAPTURE] camera:stopped'); setCameraReady(false); }} onError={(reason) => { console.error('[SNAPTURE] camera:session_error', reason.message); handleSessionError(reason); }} />
       {guideFrame?<CaptureGuide frame={guideFrame}/>:null}
       {flashStatusVisible ? <Text accessibilityLiveRegion="polite" style={styles.flashStatus} pointerEvents="none">Flash: {flashModeLabel}</Text> : null}
     </View>
-    {error ? <Text style={styles.cameraError}>{error}</Text> : null}
-    <Text style={styles.cameraFrameHint}>One item inside the border. Only this area is analyzed.</Text>
-    <View style={styles.cameraControls}><GalleryThumbnail onPress={selectFromGallery} /><View style={styles.shutterGroup}><Pressable style={[styles.shutterOuter, busy && styles.buttonDisabled]} onPress={capture} disabled={busy || !cameraReady || !guideFrame} hitSlop={8} accessibilityRole="button" accessibilityLabel="Take photo"><View style={styles.shutterInner} /></Pressable></View><Pressable style={styles.cameraSwitchButton} onPress={toggleCamera} accessibilityRole="button" accessibilityLabel={`Switch to ${cameraPosition === 'back' ? 'front' : 'rear'} camera`}><SwitchCamera color="#fff" size={30} /></Pressable></View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Choose material manually" onPress={onManual} style={styles.cameraManual}><Text style={styles.controlLabel}>No photo? Choose material manually</Text></Pressable>
+    <View style={styles.cameraFooter}>
+      {error ? <Text accessibilityRole="alert" style={styles.cameraError}>{error}</Text> : null}
+      <Text style={styles.cameraFrameHint}>{hint || 'Keep one whole item inside the frame.'}</Text>
+      <View style={styles.cameraControls}>
+        <GalleryThumbnail onPress={selectFromGallery} />
+        <Pressable style={({pressed})=>[styles.shutterOuter,(busy || !cameraReady || !guideFrame) && styles.buttonDisabled,pressed && styles.cameraControlPressed]}
+          onPress={capture} disabled={busy || !cameraReady || !guideFrame} accessibilityRole="button" accessibilityLabel="Take photo">
+          {busy ? <ActivityIndicator color="#fff"/> : <View style={styles.shutterInner} />}
+        </Pressable>
+        <Pressable style={({pressed})=>[styles.cameraSwitchButton,pressed && styles.cameraControlPressed]} onPress={toggleCamera}
+          accessibilityRole="button" accessibilityLabel={`Switch to ${cameraPosition === 'back' ? 'front' : 'rear'} camera`}>
+          <SwitchCamera color="#fff" size={27} />
+        </Pressable>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="No photo? Choose material manually" onPress={onManual}
+        style={({pressed})=>[styles.cameraManual,pressed && styles.cameraManualPressed]}>
+        <Text style={styles.cameraManualLabel}>No photo? Choose material manually</Text>
+      </Pressable>
+    </View>
   </View>;
 }
 
@@ -816,7 +930,7 @@ export function LiveQualityScreen({ photoUri, frame, error, analyzing, onBack, o
     <Text style={styles.questionIntro}>{frame?'Only the area inside the border will be analyzed and saved. Keep one whole item inside it.':'Use a clear photo of one item. Review the result before using any guidance.'}</Text>
     {error ? <Text style={styles.authError}>{error}</Text> : null}
     <PrimaryButton label={analyzing ? 'Analyzing… please wait' : 'Analyze image'} onPress={onContinue} disabled={analyzing || !photoUri} />
-    {analyzing ? <Text style={styles.privacyHint}>First analysis may take longer while the local model loads. Keep the USB/backend connection active.</Text> : <SecondaryButton label="Retake or choose another photo" onPress={onBack} />}
+    {analyzing ? <><LoadingState compact label="Analyzing your photo…"/><Text style={styles.privacyHint}>First analysis may take longer while the local model loads. Keep the USB/backend connection active.</Text></> : <SecondaryButton label="Retake or choose another photo" onPress={onBack} />}
   </SimplePage>;
 }
 
@@ -826,10 +940,10 @@ function LiveResultScreen({ photoUri, prediction, error, onBack, onContinue }: {
   const resultTitle = prediction ? displayPredictionTitle(prediction) : 'Identification unavailable';
   return <SimplePage title="Identification result" onBack={onBack}>
     <QualityFeedback quality={prediction?.image_quality} />
-    <View style={styles.resultCard}>{photoUri ? <Image source={{ uri: toImageUri(photoUri) }} style={styles.photoSmall} resizeMode="cover" /> : <View style={styles.photoSmall}><Text style={styles.photoBottle}>Photo</Text></View>}<View style={styles.resultCopy}><Text style={styles.resultName}>{resultTitle}</Text><Text style={styles.resultConfidence}>{confidence}</Text>{prediction ? <Text style={[styles.supportedTag, needsVerification && styles.verificationTag]}>{needsVerification ? 'Needs verification' : 'Educational result'}</Text> : null}</View></View>
+    <View style={styles.resultCard}>{photoUri ? <ScanPhoto path={photoUri} style={styles.photoSmall} resizeMode="cover" /> : <View style={styles.photoSmall}><Text style={styles.photoBottle}>Photo</Text></View>}<View style={styles.resultCopy}><Text style={styles.resultName}>{resultTitle}</Text><Text style={styles.resultConfidence}>{confidence}</Text>{prediction ? <Text style={[styles.supportedTag, needsVerification && styles.verificationTag]}>{needsVerification ? 'Needs verification' : 'Educational result'}</Text> : null}</View></View>
     {error ? <Text style={styles.authError}>{error}</Text> : null}
     <InfoCard title="Next step" items={['Confirm the relevant item details before receiving segregation or project guidance.', 'You can select a supported material manually if the model cannot identify it. Manual selection is not AI verification.']} />
-    {prediction?<ScanUpcyclingIdeas key={prediction.id} prediction={prediction}/>:null}
+    {prediction?<ScreeningOutcome prediction={prediction}/>:null}
     {prediction ? <PrimaryButton label="Check details and assessment" onPress={onContinue} /> : <SecondaryButton label="Retake photo" onPress={onBack} />}
   </SimplePage>;
 }
@@ -844,7 +958,7 @@ function LiveQuestionsScreen({ quantity, setQuantity, condition, setCondition, p
       <PrimaryButton label={busy ? 'Saving...' : 'Continue'} onPress={onContinue} disabled={busy || !answer} />
     </SimplePage>;
   }
-  return <SimplePage title="Tell us about the item" onBack={onBack}><Text style={styles.questionIntro}>These answers help SNAPTURE find better reuse options and safety notes.</Text><Text style={styles.inputLabel}>How many items do you have?</Text><TextInput value={quantity} onChangeText={setQuantity} placeholder="Example: 10" placeholderTextColor="#9aa9a0" keyboardType="number-pad" style={styles.input} /><Text style={styles.inputLabel}>What is their current condition?</Text><View style={styles.choiceList}>{['Clean and dry', 'Needs cleaning', 'Damaged or cracked', 'Not sure'].map((choice) => <Choice key={choice} label={choice} selected={condition === choice} onPress={() => setCondition(choice)} />)}</View><Text style={styles.inputLabel}>What was the previous content?</Text><View style={styles.choiceList}>{['Water or beverage', 'Food or oil', 'Chemical or cleaning product', 'Other / unknown'].map((choice) => <Choice key={choice} label={choice} selected={previousContents === choice} onPress={() => setPreviousContents(choice)} />)}</View><Text style={styles.inputLabel}>What tools or materials do you already have?</Text><TextInput value={availableMaterials} onChangeText={setAvailableMaterials} placeholder="Example: scissors, soil, glue" placeholderTextColor="#9aa9a0" style={styles.input} />{error ? <Text style={styles.authError}>{error}</Text> : null}<PrimaryButton label={busy ? 'Saving details...' : 'Continue to safety check'} onPress={onContinue} disabled={busy || !quantity.trim()} /></SimplePage>;
+  return <SimplePage title="Tell us about the item" onBack={onBack}><Text style={styles.questionIntro}>These answers support item condition and safety screening.</Text><Text style={styles.inputLabel}>How many items do you have?</Text><TextInput value={quantity} onChangeText={setQuantity} placeholder="Example: 10" placeholderTextColor="#9aa9a0" keyboardType="number-pad" style={styles.input} /><Text style={styles.inputLabel}>What is their current condition?</Text><View style={styles.choiceList}>{['Clean and dry', 'Needs cleaning', 'Damaged or cracked', 'Not sure'].map((choice) => <Choice key={choice} label={choice} selected={condition === choice} onPress={() => setCondition(choice)} />)}</View><Text style={styles.inputLabel}>What was the previous content?</Text><View style={styles.choiceList}>{['Water or beverage', 'Food or oil', 'Chemical or cleaning product', 'Other / unknown'].map((choice) => <Choice key={choice} label={choice} selected={previousContents === choice} onPress={() => setPreviousContents(choice)} />)}</View>{error ? <Text style={styles.authError}>{error}</Text> : null}<PrimaryButton label={busy ? 'Saving details...' : 'Continue to safety check'} onPress={onContinue} disabled={busy || !quantity.trim()} /></SimplePage>;
 }
 
 function LiveSafetyScreen({ prediction, error, onBack, onContinue, onRetry }: { prediction: Prediction | null; error: string; onBack: () => void; onContinue: () => void; onRetry: () => void }) {
@@ -854,19 +968,11 @@ function LiveSafetyScreen({ prediction, error, onBack, onContinue, onRetry }: { 
   if (!supported) {
     return <SimplePage title="Try another item" onBack={onBack}><View style={styles.safetyCard}><View style={styles.safetyIcon}><Text style={styles.safetyIconText}>!</Text></View><Text style={styles.safetyTitle}>This item is not supported</Text><Text style={styles.safetyDescription}>SNAPTURE cannot provide reliable reuse guidance for this result. Try one clear photo of a supported material.</Text></View><InfoCard title="Identification" items={[identification, `Confidence: ${prediction ? `${Math.round(prediction.confidence * 100)}%` : 'Not available'}`]} />{error ? <Text style={styles.authError}>{error}</Text> : null}<PrimaryButton label="Try another item" onPress={onRetry} /></SimplePage>;
   }
-  return <SimplePage title="Safety check" onBack={onBack}><View style={styles.safetyCard}><View style={styles.safetyIcon}><Text style={styles.safetyIconText}>OK</Text></View><Text style={styles.safetyTitle}>{title}</Text><Text style={styles.safetyDescription}>This is educational decision support based on the image, model output, and information you provided. It is not a safety certification.</Text></View><InfoCard title="Evidence summary" items={[`Identification: ${identification}`, `Confidence: ${prediction ? `${Math.round(prediction.confidence * 100)}%` : 'Not available'}`, `Condition: ${prediction?.condition || 'User-provided'}`]} /><View style={styles.disclaimer}><Text style={styles.disclaimerText}>{error || 'Do not use this result for food-contact, chemical, structural, or medical decisions.'}</Text></View><PrimaryButton label="View recommendations" onPress={onContinue} /></SimplePage>;
+  return <SimplePage title="Safety check" onBack={onBack}><View style={styles.safetyCard}><View style={styles.safetyIcon}><Text style={styles.safetyIconText}>OK</Text></View><Text style={styles.safetyTitle}>{title}</Text><Text style={styles.safetyDescription}>This is educational decision support based on the image, model output, and information you provided. It is not a safety certification.</Text></View><InfoCard title="Evidence summary" items={[`Identification: ${identification}`, `Confidence: ${prediction ? `${Math.round(prediction.confidence * 100)}%` : 'Not available'}`, `Condition: ${prediction?.condition || 'User-provided'}`]} /><View style={styles.disclaimer}><Text style={styles.disclaimerText}>{error || 'Do not use this result for food-contact, chemical, structural, or medical decisions.'}</Text></View>{prediction?<ScreeningOutcome prediction={prediction} onProceed={onContinue}/>:null}</SimplePage>;
 }
 
-function LiveRecommendationsScreen({ prediction, selected, setSelected, quantity, setQuantity, busy, error, onBack, onSave, onRetry }: { prediction: Prediction | null; selected: string; setSelected: (value: string) => void; quantity: string; setQuantity: (value: string) => void; busy: boolean; error: string; onBack: () => void; onSave: () => void; onRetry: () => void }) {
-  if (!isSupportedPrediction(prediction)) {
-    return <SimplePage title="Try another item" onBack={onRetry}><View style={styles.safetyCard}><View style={styles.safetyIcon}><Text style={styles.safetyIconText}>!</Text></View><Text style={styles.safetyTitle}>No reuse choices available</Text><Text style={styles.safetyDescription}>This result is not a supported SNAPTURE material, so recommendations are not available.</Text></View><PrimaryButton label="Try another item" onPress={onRetry} /></SimplePage>;
-  }
-  const quantityLabel = quantity ? `${quantity} item${quantity === '1' ? '' : 's'}` : 'your items';
-  const options = prediction?.recommendation_choices || [];
-  return <SimplePage title="Recommendations" onBack={onBack}><View style={styles.recommendationBanner}><Text style={styles.bannerIcon}>Idea</Text><View style={styles.bannerCopy}><Text style={styles.bannerTitle}>Choose what fits your goal</Text><Text style={styles.bannerSubtitle}>Options are adjusted for {quantityLabel}.</Text></View></View><View style={styles.optionalPanel}><Text style={styles.optionalLabel}>How much do you have? <Text style={styles.optionalHint}>(optional)</Text></Text><View style={styles.quantityChoices}>{[['1', 'One'], ['3', 'A few'], ['10', 'Many']].map(([value, label]) => <Pressable key={value} onPress={() => setQuantity(value)} style={[styles.quantityChoice, quantity === value && styles.quantityChoiceSelected]}><Text style={[styles.quantityChoiceText, quantity === value && styles.quantityChoiceTextSelected]}>{label}</Text></Pressable>)}</View><Text style={styles.optionalHint}>You can continue with the default. The amount only changes the project guidance.</Text></View>{error ? <Text style={styles.authError}>{error}</Text> : null}<Text style={styles.sectionTitle}>Reuse and upcycling choices</Text>{options.map((recommendation) => <Pressable key={recommendation.id} style={[styles.recommendationCard, selected === recommendation.id && styles.recommendationSelected]} onPress={() => setSelected(recommendation.id)}><View style={styles.projectIcon}><Text style={styles.projectIconText}>Idea</Text></View><View style={styles.projectCopy}><Text style={styles.projectTitle}>{recommendation.title}</Text><Text style={styles.projectDescription}>{recommendation.summary}</Text><Text style={styles.projectMaterials}>{recommendation.materials.join(' | ')}</Text>{recommendation.quantity_note ? <Text style={styles.projectQuantity}>{recommendation.quantity_note}</Text> : null}</View><Text style={styles.radio}>{selected === recommendation.id ? 'Selected' : 'Choose'}</Text></Pressable>)}{options.length === 0 ? <Text style={styles.questionIntro}>No recommendations were returned for this result. Retake the photo or choose another item.</Text> : null}<PrimaryButton label={busy ? 'Saving...' : selected ? 'Save selected project' : 'Choose a project'} onPress={onSave} disabled={busy || !selected} /></SimplePage>;
-}
-
-function HistoryScreen({ navigate, onOpenScan }: { navigate: (next: Screen) => void; onOpenScan:(id:number)=>void }) {
+function HistoryScreen({ navigate, onOpenScan, historyReturn }: { navigate: (next: Screen) => void; onOpenScan:(id:number)=>void; historyReturn:'home'|'camera'|'profile' }) {
+  const showDialog=useSnaptureDialog();
   const [records, setRecords] = useState<PredictionSummary[]>([]);
   const [missingPhotos,setMissingPhotos]=useState<Record<number,boolean>>({});
   const [error, setError] = useState('');
@@ -884,7 +990,7 @@ function HistoryScreen({ navigate, onOpenScan }: { navigate: (next: Screen) => v
   }, []);
 
   const removeRecord = (record: PredictionSummary) => {
-    Alert.alert('Delete this scan?', record.scene_id?'This deletes the photo and all detected item results within this scan. Started projects remain.':'The saved image, result, and answers will be permanently removed from your account.', [
+    showDialog('Delete this scan?', record.scene_id?'This deletes the photo and all detected item results within this scan. Started projects remain.':'The saved image, result, and answers will be permanently removed from your account.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
         setBusy(true);
@@ -903,7 +1009,7 @@ function HistoryScreen({ navigate, onOpenScan }: { navigate: (next: Screen) => v
 
   const clearHistory = () => {
     if (!records.length) return;
-    Alert.alert('Clear all scans?', 'This permanently deletes your saved images, results, and answers. Other users are not affected.', [
+    showDialog('Clear all scans?', 'This permanently deletes your saved images, results, and answers. Other users are not affected.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Clear all', style: 'destructive', onPress: async () => {
         setBusy(true);
@@ -919,27 +1025,36 @@ function HistoryScreen({ navigate, onOpenScan }: { navigate: (next: Screen) => v
     ]);
   };
 
-  return <View style={styles.appPage}><ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
-    <Pressable onPress={() => navigate('profile')} style={styles.historyBack}><Text style={styles.historyBackText}>‹  Profile</Text></Pressable>
-    <View style={styles.pageHeaderRow}><View><Text style={styles.pageTitle}>My scans</Text><Text style={styles.pageSubtitle}>Only you can see these saved identification results.</Text></View>{records.length ? <Pressable onPress={clearHistory} disabled={busy}><Text style={styles.deleteLink}>Clear all</Text></Pressable> : null}</View>
+  const backLabel={home:'Home',camera:'Scan Material',profile:'Profile'}[historyReturn];
+  return <View style={styles.appPage}><ScrollView contentContainerStyle={[styles.pageContent,{paddingTop:8}]} showsVerticalScrollIndicator={false}>
+    <ScreenHeader backLabel={backLabel} backAccessibilityLabel={`Back to ${backLabel}`} onBack={() => navigate(historyReturn)} />
+    <View style={styles.pageHeaderRow}><View style={{flex:1,minWidth:0}}><Text style={[styles.pageTitle,{marginTop:0}]}>Scan History</Text><Text style={[styles.pageSubtitle,{lineHeight:21,marginBottom:16}]}>Your saved photos and item assessments.</Text></View>{records.length ? <Pressable accessibilityRole="button" accessibilityLabel="Clear all saved scans" style={styles.historyClear} onPress={clearHistory} disabled={busy}><Text style={styles.deleteLink}>Clear all</Text></Pressable> : null}</View>
     {error ? <><Text style={styles.authError}>{error}</Text><Pressable accessibilityRole="button" accessibilityLabel="Retry scan history" onPress={loadHistory}><Text style={styles.historyBackText}>Try again</Text></Pressable></> : null}
     <View style={styles.privacyNotice}><Text style={styles.privacyNoticeTitle}>Your history is private</Text><Text style={styles.privacyNoticeText}>Scans stay attached to your account until you choose to delete them.</Text></View>
-    {loading?<Text style={styles.historyMeta}>Loading saved scans...</Text>:null}
-    {!loading && records.length === 0 && !error ? <View style={styles.emptyState}><Text style={styles.emptyIcon}>Scan</Text><Text style={styles.emptyTitle}>No saved scans yet</Text><Text style={styles.emptyText}>Analyze an object to see your private history here.</Text><PrimaryButton label="Scan an object" onPress={() => navigate('camera')} /></View> : records.map(record => {
+    {loading?<LoadingState label="Loading saved scans…"/>:null}
+    {!loading && records.length === 0 && !error ? <View style={[styles.emptyState,styles.scanEmptyState]}><View style={styles.scanEmptyIcon}><CameraIcon size={30} color={COLORS.primary}/></View><Text style={styles.emptyTitle}>Your scan history starts here</Text><Text style={styles.emptyText}>Scan a household item to identify its material and get guidance. Your results will be saved here.</Text><View style={styles.scanEmptyAction}><PrimaryButton label="Scan an object" onPress={() => navigate('camera')} /></View></View> : records.map(record => {
       const photo=record.original_image_url || record.image_url;
+      const flagLabel=record.history_flag ? scanHistoryFlagLabels[record.history_flag] : undefined;
       return <View style={styles.historyRow} key={record.id}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Open saved scan ${record.id}`} accessibilityHint="View this scan's original photo and saved results" style={styles.historyOpen} onPress={()=>onOpenScan(record.id)}>
-          {photo && !missingPhotos[record.id]?<Image accessibilityLabel={`Photo preview for scan ${record.id}`} source={{uri:imageUrl(photo)}} resizeMode="contain" style={styles.historyThumbnail} onError={()=>setMissingPhotos(previous=>({...previous,[record.id]:true}))}/>:<View style={styles.historyPhotoFallback}><Text style={styles.historyMeta}>{record.input_method==='manual'?'No photo · manual assessment':'Photo unavailable · tap to view saved results'}</Text></View>}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open saved scan: ${record.title}${flagLabel ? `. ${flagLabel}` : ''}`} accessibilityHint="View this scan's original photo and saved results" style={styles.historyOpen} onPress={()=>onOpenScan(record.id)}>
+          {photo && !missingPhotos[record.id]?<ScanPhoto accessibilityLabel={`Photo preview for scan ${record.id}`} path={photo} resizeMode="contain" style={styles.historyThumbnail} onError={()=>setMissingPhotos(previous=>({...previous,[record.id]:true}))}/>:<View style={styles.historyPhotoFallback}><Text style={styles.historyMeta}>{record.input_method==='manual'?'No photo · manual assessment':'Photo unavailable · tap to view saved results'}</Text></View>}
           <View style={styles.historyScanCopy}>
             <Text style={styles.historyTitle}>{record.title}</Text>
-            <Text style={styles.historyMeta}>{new Date(record.created_at).toLocaleString()}{record.scene_id?` · ${record.item_count ?? 0} detected items`:` - ${record.input_method === 'manual' ? 'User-selected material, not AI verification' : `${Math.round(record.confidence * 100)}% model confidence`}`}</Text>
+            {flagLabel ? <View style={styles.historyFlag}><TriangleAlert size={15} color="#784717"/><Text style={styles.historyFlagText}>{flagLabel}</Text></View> : null}
+            <Text style={styles.historyMeta}>{new Date(record.created_at).toLocaleString()}{(record.item_count ?? 0)>1?` · ${record.item_count} detected items`:''}</Text>
           </View>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Delete saved scan ${record.id}`} style={styles.historyDelete} onPress={()=>removeRecord(record)} disabled={busy}><Text style={styles.deleteLink}>Delete</Text></Pressable>
       </View>;
     })}
-  </ScrollView><BottomNavigation active="profile" navigate={navigate} /></View>;
+  </ScrollView><BottomNavigation active="home" navigate={navigate} /></View>;
 }
+
+const scanHistoryFlagLabels = {
+  special_handling: 'Needs special handling',
+  out_of_scope: 'Outside the 7 upcycling categories',
+  needs_review: 'Material needs review',
+};
 
 function SimplePage({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
   return <View style={styles.appPage}><ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}><View style={styles.innerHeader}><Pressable onPress={onBack}><Text style={styles.innerBack}>‹</Text></Pressable><Text style={styles.innerTitle}>{title}</Text><View style={styles.headerSpacer} /></View>{children}</ScrollView></View>;
@@ -963,6 +1078,8 @@ function SecondaryButton({ label, onPress, disabled = false }: { label: string; 
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
+  screenContent: { flex: 1 },
+  sessionLoading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   primaryButton: { minHeight: 52, borderRadius: 16, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 16 },
   primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   buttonDisabled: { opacity: 0.45 },
@@ -976,12 +1093,24 @@ const styles = StyleSheet.create({
   authPage: { padding: 24, paddingBottom: 50 },
   authDecorationTop: { position: 'absolute', top: -24, left: -18, width: 150, height: 110, borderBottomRightRadius: 120, backgroundColor: '#dcedd2', opacity: 0.9 },
   authDecorationBottom: { position: 'absolute', bottom: -40, right: -24, width: 170, height: 130, borderTopLeftRadius: 140, backgroundColor: '#dcedd2', opacity: 0.8 },
-  authBrandBlock: { alignItems: 'center', marginBottom: 14 },
-  authBrandBlockLogin: { marginTop: 24, marginBottom: 23 },
-  authBrandLogo: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
-  authBrandName: { color: COLORS.primary, fontSize: 25, fontWeight: '900', letterSpacing: 1.2, marginTop: 5 },
-  authBrandTagline: { color: COLORS.primary, fontSize: 14, fontWeight: '800', marginTop: 5 },
-  authBrandIntro: { color: COLORS.muted, fontSize: 12, textAlign: 'center', lineHeight: 18, marginTop: 15, maxWidth: 310 },
+  residentAuthContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 18, paddingBottom: 28 },
+  residentAuthCentered: { justifyContent: 'center' },
+  residentAuthLayout: { alignSelf: 'center', width: '100%', maxWidth: 440 },
+  residentAuthBack: { width: 44, height: 44, marginBottom: 4 },
+  authBrandBlock: { alignItems: 'center', marginBottom: 8 },
+  authBrandLogo: { width: 60, height: 60, borderRadius: 18, backgroundColor: '#dcefe1', alignItems: 'center', justifyContent: 'center' },
+  authBrandName: { color: COLORS.primary, fontSize: 18, fontWeight: '900', letterSpacing: 1.2, marginTop: 9 },
+  residentAuthTitle: { color: COLORS.text, fontSize: 28, lineHeight: 36, fontWeight: '800', textAlign: 'center', marginTop: 14 },
+  residentAuthIntro: { color: '#53695e', fontSize: 14, lineHeight: 20, marginTop: 4, textAlign: 'center' },
+  residentAuthHint: { color: '#53695e', fontSize: 13, lineHeight: 19, marginTop: 5 },
+  residentAuthDisclosure: { minHeight: 44, marginTop: 12, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, borderColor: COLORS.border },
+  residentAuthSection: { flexShrink: 1, color: COLORS.primary, fontSize: 14, fontWeight: '700' },
+  residentAuthInvalid: { borderColor: '#b3261e' },
+  residentAuthInput: { backgroundColor: '#fff', borderColor: '#a2b8ac', minHeight: 52 },
+  residentAuthFocus: { borderColor: '#176b45', backgroundColor: '#fcfffd' },
+  residentAuthLink: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
+  residentAuthLinkText: { color: COLORS.primary, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
+  residentAuthSwitch: { minHeight: 44, justifyContent: 'center', paddingVertical: 9, alignItems: 'center' },
   backButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#eaf2eb', alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
   backText: { color: COLORS.primary, fontSize: 32, lineHeight: 32 },
   authTitle: { color: COLORS.text, fontSize: 30, fontWeight: '900' },
@@ -1000,10 +1129,7 @@ const styles = StyleSheet.create({
   adminSecurityNote: { color: COLORS.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 18, paddingHorizontal: 12 },
   inputLabel: { color: COLORS.text, fontSize: 14, fontWeight: '800', marginTop: 16, marginBottom: 8 },
   input: { minHeight: 50, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13, paddingHorizontal: 14, color: COLORS.text, backgroundColor: '#fbfdfb' },
-  formHint: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 8 },
-  orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
-  divider: { flex: 1, height: 1, backgroundColor: COLORS.border },
-  orText: { color: COLORS.muted, fontSize: 13 },
+  barangaySelect: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   appPage: { flex: 1, backgroundColor: COLORS.background },
   pageContent: { padding: 20, paddingBottom: 96 },
   adminHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 },
@@ -1030,55 +1156,48 @@ const styles = StyleSheet.create({
   privacyNotice: { backgroundColor: '#eef7ef', borderRadius: 16, borderWidth: 1, borderColor: '#cce2cf', padding: 14, marginBottom: 15 },
   privacyNoticeTitle: { color: COLORS.primary, fontSize: 13, fontWeight: '900', marginBottom: 4 },
   privacyNoticeText: { color: '#42634c', fontSize: 12, lineHeight: 18 },
+  scanEmptyState: { paddingHorizontal: 22, paddingTop: 26, paddingBottom: 22, marginTop: 8, alignItems: 'flex-start' },
+  scanEmptyIcon: { width: 58, height: 58, borderRadius: 18, backgroundColor: '#e4f3e8', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  scanEmptyAction: { alignSelf: 'stretch', marginTop: 20 },
   sectionTitle: { color: COLORS.text, fontSize: 16, fontWeight: '900' },
   viewAll: { color: COLORS.primary, fontSize: 12, fontWeight: '800' },
   categoryIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   categoryIconText: { color: COLORS.primary, fontSize: 25 },
   libraryNote: { color: '#77621d', backgroundColor: '#fff6d8', borderRadius: 12, padding: 11, fontSize: 12, lineHeight: 17, marginTop: 12 },
   privacyHint: { color: COLORS.muted, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 12, paddingHorizontal: 10 },
-  guideHero: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, padding: 16, flexDirection: 'row', alignItems: 'center' },
-  guideIcon: { width: 62, height: 62, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  guideHeroCopy: { flex: 1, marginLeft: 13 },
-  guideTitle: { color: COLORS.text, fontSize: 20, fontWeight: '900' },
-  guideDescription: { color: COLORS.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
-  guideStatus: { backgroundColor: '#fff6d8', borderRadius: 15, padding: 13, marginTop: 14 },
-  guideStatusTitle: { color: '#77621d', fontSize: 12, fontWeight: '900' },
-  guideStatusText: { color: '#77621d', fontSize: 12, lineHeight: 17, marginTop: 4 },
-  guideSectionTitle: { marginTop: 20, marginBottom: 4 },
   supportedTag: { alignSelf: 'flex-start', color: COLORS.primary, backgroundColor: '#e0f1e3', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 9, fontSize: 10, fontWeight: '800', marginTop: 7 },
   verificationTag: { color: '#8a6912', backgroundColor: '#fff1c9' },
   cameraPage: { flex: 1, backgroundColor: '#08150f' },
   cameraPermissionPage: { flex: 1, backgroundColor: '#08150f', padding: 24, justifyContent: 'center' },
   cameraPermissionTitle: { color: '#fff', fontSize: 25, fontWeight: '900', marginTop: 25 },
   cameraPermissionText: { color: '#d7e6dc', fontSize: 15, lineHeight: 22, marginTop: 12 },
-  cameraHeader: { paddingHorizontal: 20, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cameraHeaderAction: { minWidth: 65, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cameraHeaderActionText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  cameraHeader: { paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', backgroundColor: '#08150f', zIndex: 2, elevation: 2 },
+  cameraHeaderButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  cameraControlPressed: { opacity: .68 },
   cameraHeaderIcon: { color: '#fff', fontSize: 28 },
-  cameraBackIcon: { color: '#fff', fontSize: 42, lineHeight: 38, fontWeight: '300' },
-  cameraHeaderTitle: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  flashIconWrap: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  cameraHeaderTitle: { flex: 1, color: '#fff', fontSize: 16, lineHeight: 22, fontWeight: '800', textAlign: 'center' },
   flashIcon: { color: '#fff', fontSize: 36, lineHeight: 40, fontWeight: '900' },
   flashIconActive: { color: '#ffd21f' },
-  flashAutoLetter: { position: 'absolute', right: 0, bottom: 0, color: '#fff', fontSize: 16, lineHeight: 18, fontWeight: '900' },
+  flashAutoLetter: { position: 'absolute', right: 3, bottom: 4, color: '#fff', fontSize: 12, lineHeight: 16, fontWeight: '900' },
   flashStatus: { position: 'absolute', top: 22, alignSelf: 'center', color: '#fff', fontSize: 16, fontWeight: '700', zIndex: 3, backgroundColor: '#0009', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
-  cameraPreview: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' },
-  cameraFrameHint: {color:'#fff',fontSize:13,textAlign:'center',paddingHorizontal:16,paddingTop:10},
+  cameraPreview: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  cameraFooter: { backgroundColor: '#08150f', paddingTop: 8, paddingBottom: 10, gap: 8, zIndex: 2, elevation: 2 },
+  cameraFrameHint: { color: '#e2eee6', fontSize: 13, lineHeight: 18, textAlign: 'center', paddingHorizontal: 16 },
   captureReviewImage: {width:'100%',height:230,borderRadius:18},
   cameraModes: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingTop: 14 },
   cameraMode: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
   cameraModeText: { color: '#c9d7ce', fontSize: 13 }, cameraModeSelected: { color: '#ffd21f', fontWeight: '800' },
-  cameraManual: { alignItems: 'center', paddingBottom: 14, minHeight: 40 },
-  cameraControls: { minHeight: 136, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  cameraManual: { alignSelf: 'center', maxWidth: '92%', minHeight: 44, paddingHorizontal: 14, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: '#204334', borderColor: '#8dbca2', borderWidth: 1, borderRadius: 10 },
+  cameraManualPressed: { backgroundColor: '#2c5743' },
+  cameraManualLabel: { color: '#f1fff6', fontSize: 12, lineHeight: 18, fontWeight: '700', textAlign: 'center' },
+  cameraControls: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-start' },
   cameraError: { color: '#ffd7d2', textAlign: 'center', fontSize: 12, paddingHorizontal: 24, paddingTop: 8 },
   galleryButton: { alignItems: 'center', width: 82 },
   galleryIcon: { color: '#fff', fontSize: 18 },
-  controlLabel: { color: '#c9d7ce', fontSize: 11, marginTop: 6, textAlign: 'center' },
-  shutterGroup: { alignItems: 'center', justifyContent: 'center' },
   photoModeLabel: { color: '#ffd21f', fontSize: 14, fontWeight: '800', marginBottom: 8 },
-  shutterOuter: { width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
-  cameraSwitchButton: { alignItems: 'center', justifyContent: 'center', width: 90, minHeight: 78 },
+  shutterOuter: { width: 72, height: 72, borderRadius: 36, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutterInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff' },
+  cameraSwitchButton: { alignItems: 'center', justifyContent: 'center', width: 90, minHeight: 72 },
   cameraSwitchIcon: { color: '#fff', fontSize: 38, lineHeight: 42, fontWeight: '400' },
   innerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
   innerBack: { fontSize: 35, color: COLORS.primary, lineHeight: 35 },
@@ -1124,14 +1243,7 @@ const styles = StyleSheet.create({
   bannerCopy: { flex: 1 },
   bannerTitle: { color: '#fff', fontSize: 16, fontWeight: '900' },
   bannerSubtitle: { color: '#d7efdc', fontSize: 12, marginTop: 4 },
-  recommendationCard: { backgroundColor: COLORS.surface, borderRadius: 18, padding: 13, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, marginTop: 10 },
   recommendationSelected: { borderColor: COLORS.secondary, backgroundColor: '#f0f9f1' },
-  projectIcon: { width: 53, height: 53, borderRadius: 16, backgroundColor: '#e2f1e5', alignItems: 'center', justifyContent: 'center' },
-  projectIconText: { color: COLORS.primary, fontSize: 28 },
-  projectCopy: { flex: 1, marginHorizontal: 11 },
-  projectTitle: { color: COLORS.text, fontSize: 14, fontWeight: '900' },
-  projectDescription: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 4 },
-  projectMaterials: { color: COLORS.primary, fontSize: 10, marginTop: 6 },
   projectQuantity: { color: COLORS.muted, fontSize: 10, lineHeight: 14, marginTop: 4 },
   optionalPanel: { backgroundColor: '#f4f8f4', borderRadius: 16, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: COLORS.border },
   optionalLabel: { color: COLORS.text, fontSize: 13, fontWeight: '800' },
@@ -1144,15 +1256,17 @@ const styles = StyleSheet.create({
   radio: { color: COLORS.primary, fontSize: 20 },
   pageTitle: { color: COLORS.text, fontSize: 28, fontWeight: '900', marginTop: 12 },
   pageSubtitle: { color: COLORS.muted, fontSize: 14, marginTop: 6, marginBottom: 22 },
-  pageHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  historyBack: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' },
+  pageHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',gap:12 },
+  historyClear: { minHeight: 44, justifyContent: 'center', paddingLeft: 10 },
   historyBackText: { color: COLORS.primary, fontSize: 13, fontWeight: '800' },
   deleteLink: { color: '#b3261e', fontSize: 12, fontWeight: '900', paddingVertical: 14, paddingLeft: 12 },
   historyRow: { backgroundColor: COLORS.surface, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, padding: 12, marginBottom: 14 },
   historyOpen:{minHeight:56,paddingVertical:4},
-  historyThumbnail:{width:'100%',height:160,borderRadius:12,backgroundColor:'#e5eee8'},
+  historyThumbnail:{width:'88%',height:150,alignSelf:'center',borderRadius:12,backgroundColor:'#f0f4ed',marginVertical:12},
   historyPhotoFallback:{minHeight:80,borderRadius:12,backgroundColor:'#e5eee8',padding:16,justifyContent:'center'},
   historyScanCopy:{marginTop:12},
+  historyFlag:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,marginTop:6,paddingHorizontal:8,paddingVertical:4,borderRadius:8,backgroundColor:'#fff2dd'},
+  historyFlagText:{flexShrink:1,color:'#784717',fontSize:12,fontWeight:'700'},
   historyDelete:{minHeight:44,justifyContent:'center',alignSelf:'flex-end',paddingHorizontal:8},
   historyCopy: { flex: 1, marginLeft: 12 },
   historyTitle: { color: COLORS.text, fontWeight: '900', fontSize: 14 },

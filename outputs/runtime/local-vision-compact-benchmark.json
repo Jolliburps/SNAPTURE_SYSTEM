@@ -1,0 +1,7 @@
+[
+  {
+    "case": "condition_bowl",
+    "seconds": 120.12,
+    "error": "Local vision is stopped, busy, or timed out. No cloud fallback was used."
+  }
+]

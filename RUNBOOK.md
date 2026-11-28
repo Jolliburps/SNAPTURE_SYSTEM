@@ -1,6 +1,6 @@
 # Running the SNAPTURE system on Windows
 
-Use this guide for the integrated system: **one database, one Django API, the Android app, and the CESD web admin**. All commands use PowerShell. Examples assume the repository is at `C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM`; change that path if you move it.
+Use this guide to run one Django API and database for the Android app and CESD web admin. Open each PowerShell terminal at the root of your SNAPTURE checkout before running a block.
 
 If dependencies and accounts already exist, begin at [3. Start the shared backend](#3-start-the-shared-backend-terminal-1). If you changed Wi-Fi or internet provider, read [6. Switching networks and changing IP addresses](#6-switching-networks-and-changing-ip-addresses) first.
 
@@ -43,7 +43,6 @@ npm.cmd --version
 Install the shared Python environment and both client dependencies from the repository root:
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM'
 
 # Create this environment only if it does not already exist.
 py -3.13 -m venv .\SNAPTURE_ML\.venv
@@ -118,7 +117,6 @@ The backend does not automatically read `.env`. Section 3 explicitly loads it in
 In a new PowerShell terminal, run this complete block from the repository root:
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM'
 
 Get-Content .\SNAPTURE_BACKEND\.env | ForEach-Object {
     if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
@@ -150,7 +148,7 @@ On another installation with an old `SNAPTURE_ADMIN/.local/admin.sqlite3`, impor
 & .\SNAPTURE_ML\.venv\Scripts\python.exe .\SNAPTURE_BACKEND\manage.py import_legacy_cesd --apply
 ```
 
-Apply creates backups under `SNAPTURE_BACKEND/.local/backups`, preserves the source, and remaps imported IDs. Conflicting accounts/owners stop the import. See [the integration notes](SHARED_BACKEND_INTEGRATION.md#existing-local-data) for limitations.
+Apply creates backups under `SNAPTURE_BACKEND/.local/backups`, preserves the source, and remaps imported IDs. Conflicting accounts/owners stop the import. See [the integration notes](documentation/project/guides/SHARED_BACKEND_INTEGRATION.md#existing-local-data) for limitations.
 
 For a genuinely new database with no imported/existing CESD owner:
 
@@ -182,23 +180,41 @@ Check these on the computer:
 
 - `http://127.0.0.1:8000/api/materials/`: quick API connection check.
 - `http://127.0.0.1:8000/api/cesd/csrf/`: web-admin API check; JSON includes `csrf`.
-- `http://127.0.0.1:8000/api/health/`: model readiness check. First access can take time while TensorFlow loads. For scanning, check `status: ok` and `model.loaded: true`; inspect the error if degraded.
+- `http://127.0.0.1:8000/api/health/` reports MobileNetV2 readiness. The first request can take time while TensorFlow loads. For guided scans, also check that the local OWL-ViT assets are present under `SNAPTURE_ML/models/owlvit-base-patch32/`.
 
 A 404 at `/` or `/api/` does not mean the API is down. Backend-only content administration can work even if model loading is degraded; image analysis still needs the model/runtime ready.
 
 ## 4. Build and launch the Android app
 
+### Scan an item
+
+1. Tap **Camera** and **Open camera**. Take the front or widest side, or select one photo from the gallery. Keep the whole item in the square and tap the preview to focus. For a batch of one material and size, photograph one representative piece in every required view.
+2. OWL-ViT screens the framed main photo and the seven-class MobileNetV2 classifier checks its material. Follow any retake, disposal, composting, or separate-handling advice shown.
+3. For a supported material, accept the angles listed below, then enter quantity, size, condition, and prior exposure. Inspect every piece before reporting the usable count. **Check my item** saves the scan and opens the result.
+4. Open the saved views with **View item details**. **Save for later** puts eligible recommendations in **My Projects → In progress**.
+
+| Material | Required after the main photo | Optional if safe to photograph |
+| --- | --- | --- |
+| PETE bottle | Back, top, bottom | Inside |
+| HDPE container | Back, side profile (show the handle if present), top, bottom | Inside |
+| Paper and fabric | Back | |
+| Cardboard | Back, edge | Inside an open box |
+| Dry untreated wood | Back, edge, cut end | |
+| Coconut shell | Rim and side, bottom | Inside |
+
+Project step and finished-product checks require published project-specific criteria and a visual assessor validated for each purpose. Use `manage.py check_vision` in the configured backend terminal to check availability. On a new local database, `manage.py publish_catalog_requirements` publishes the bundled criteria and preserves customized entries. Eligible projects offer manual photo confirmation when automatic checks are unavailable.
+
 ### Start Metro - terminal 2
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM\SNAPTURE_ANDROID'
+Set-Location .\SNAPTURE_ANDROID
 npm.cmd start
 ```
 
 Leave Metro and Django running. Open **terminal 3** for ADB/install commands, apply the Android environment setup from section 1 if needed, and run:
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM\SNAPTURE_ANDROID'
+Set-Location .\SNAPTURE_ANDROID
 adb devices -l
 ```
 
@@ -267,7 +283,7 @@ If you previously set a custom Metro host in the app's **Dev Settings > Debug se
 With the shared Django API already running, open another PowerShell terminal:
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM\SNAPTURE_ADMIN'
+Set-Location .\SNAPTURE_ADMIN
 # Clear a temporary test/remote proxy override in this terminal, if present.
 Remove-Item Env:SNAPTURE_API_PROXY -ErrorAction SilentlyContinue
 npm.cmd run dev
@@ -345,7 +361,7 @@ When switching back to USB/emulator forwarding, restore `API_BASE_URL` to `http:
 The default Vite setup listens only on the computer's loopback address. Stop terminal 4 and start it with LAN access:
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM\SNAPTURE_ADMIN'
+Set-Location .\SNAPTURE_ADMIN
 Remove-Item Env:SNAPTURE_API_PROXY -ErrorAction SilentlyContinue
 npm.cmd run dev -- --host 0.0.0.0
 ```
@@ -416,7 +432,7 @@ It restores forwarding and prefers an installed prototype app when present. Use 
 To build a bundled APK, set the desired API address first and run these in the Android-tools terminal:
 
 ```powershell
-Set-Location 'C:\Users\MJ Barrameda\Documents\Projects\SNAPTURE_SYSTEM\SNAPTURE_ANDROID\android'
+Set-Location .\SNAPTURE_ANDROID\android
 .\gradlew.bat :app:assembleRelease --no-daemon
 $targetSerial = Read-Host 'Target serial from adb devices -l'
 adb -s $targetSerial install -r .\app\build\outputs\apk\release\app-release.apk

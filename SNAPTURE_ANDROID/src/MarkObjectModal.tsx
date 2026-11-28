@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { imageUrl } from './api';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import ScanPhoto from './ScanPhoto';
 
 export default function MarkObjectModal({ image, width, height, onClose, onSave }: {
   image: string; width: number; height: number; onClose: () => void;
@@ -32,7 +32,7 @@ export default function MarkObjectModal({ image, width, height, onClose, onSave 
         setCorners(old => old.length === 2 ? [[x,y]] : [...old,[x,y]]);
         requestId.current = 'region_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
       }} style={s.photo}>
-        <Image source={{uri:imageUrl(image)}} resizeMode="contain" style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <ScanPhoto path={image} resizeMode="contain" style={StyleSheet.absoluteFill} pointerEvents="none" />
         {corners.map(([x,y],index) => <View key={index} pointerEvents="none" style={[s.dot,{left:rect.x+x*rect.width-5,top:rect.y+y*rect.height-5}]} />)}
         {box ? <View pointerEvents="none" style={[s.box,{left:rect.x+box[0]*rect.width,top:rect.y+box[1]*rect.height,width:(box[2]-box[0])*rect.width,height:(box[3]-box[1])*rect.height}]} /> : null}
       </Pressable>

@@ -1,8 +1,10 @@
-"""Lazy bridge from Django to the existing TensorFlow inference module."""
+"""Lazy bridge from Django to local inference models."""
 
 from __future__ import annotations
 
 import sys
+import logging
+from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
@@ -11,15 +13,40 @@ from .materials import SCOPE_LABELS, material_info
 
 _predictor = None
 _startup_error: str | None = None
+logger = logging.getLogger(__name__)
+
+
+def _ml_directory():
+    ml_dir = Path(getattr(settings, "SNAPTURE_ML_DIR", "")).resolve()
+    if str(ml_dir) not in sys.path:
+        sys.path.insert(0, str(ml_dir))
+    return ml_dir
+
+
+@lru_cache(maxsize=1)
+def _load_blur_model(ml_dir):
+    path = ml_dir / 'models/candidates/scanyourtrash-20261126/certh_blur_weights.json'
+    try:
+        from scripts.roadmap_models import LinearRoadmapModel
+        return LinearRoadmapModel(path, ['blurred', 'undistorted'], feature_count=12, binary=True)
+    except (OSError, ValueError, KeyError, ImportError):
+        logger.warning('CERTH blur pilot unavailable; using existing photo checks.', exc_info=True)
+        return None
+
+
+def photo_blur_warning(image):
+    try:
+        model = _load_blur_model(_ml_directory())
+        return model is not None and model.predicts_blur(image)
+    except (ValueError, OSError, ImportError):
+        return False
 
 
 def _load_predictor():
     global _predictor, _startup_error
     if _predictor is not None or _startup_error is not None:
         return _predictor
-    ml_dir = Path(getattr(settings, "SNAPTURE_ML_DIR", "")).resolve()
-    if str(ml_dir) not in sys.path:
-        sys.path.insert(0, str(ml_dir))
+    _ml_directory()
     try:
         from scripts.inference import ModelPredictor
 
