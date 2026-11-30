@@ -8,7 +8,6 @@ import { DeleteRecord, RecordActions } from '../components/RecordActions'
 import { DraftNote, useFormDraft } from '../components/FormDraft'
 import { api, message, prettyDate, prettyTimestamp } from '../lib/api'
 import type { Page, Resource, SavedRecord } from '../lib/api'
-import CivicRecords from './CivicRecords'
 
 const emptyPage: Page<SavedRecord> = { results: [], count: 0, pages: 1, page: 1 }
 export function RecordPreview({ record, resource, onClose }: { record: SavedRecord; resource: Resource; onClose: () => void }) {
@@ -82,10 +81,6 @@ export default function ContentManager() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [editor, setEditor] = useState<SavedRecord | null>()
   const [preview, setPreview] = useState<SavedRecord>(), [deleting, setDeleting] = useState<SavedRecord>()
-  const [section, setSection] = useState<'announcements' | 'schedules' | 'events'>('announcements')
-  const [showAdd, setShowAdd] = useState(false)
-  const [createRequest, setCreateRequest] = useState(0)
-  const sections = { announcements: 'Announcements', schedules: 'Collection Schedules', events: 'CESD Events' } as const
   useEffect(() => {
     const timer = setTimeout(() => { setFilters(v => v.search === search ? v : { ...v, search }); setPage(1) }, 250)
     return () => clearTimeout(timer)
@@ -119,24 +114,11 @@ export default function ContentManager() {
     setPage(1)
   }
   return <div className="entry-management">
-    <PageHeading title="Announcements" description="Publish updates for residents." />
-    <div className="management-toolbar">
-      <div className="toolbar-actions" aria-label="Announcement sections">
-        {(Object.keys(sections) as Array<keyof typeof sections>).map(key => <button key={key}
-          className={key === section ? 'primary-button' : 'secondary-button'} aria-pressed={key === section}
-          onClick={() => { setSection(key); setCreateRequest(0) }}>{sections[key]}</button>)}
-      </div>
-      <button className="primary-button add-entry-button" onClick={() => setShowAdd(true)}><Plus size={20} />Add</button>
-    </div>
-    {showAdd && <Modal title="Add to Announcements" onClose={() => setShowAdd(false)}><div className="form-actions">
-      {([{ key: 'announcements', label: 'Add Announcement' }, { key: 'schedules', label: 'Add Schedule' }, { key: 'events', label: 'Add CESD Event' }] as const).map(option =>
-        <button key={option.key} className="secondary-button" onClick={() => {
-          setShowAdd(false); setSection(option.key)
-          if (option.key === 'announcements') setEditor(null)
-          else setCreateRequest(value => value + 1)
-        }}>{option.label}</button>)}
-    </div></Modal>}
-    {section !== 'announcements' ? <CivicRecords key={section} kind={section} createRequest={createRequest} /> : <>
+    <PageHeading title="Announcements" description="Publish updates for residents.">
+      <button type="button" className="primary-button" onClick={() => setEditor(null)}>
+        <Plus size={20} /> Add Announcement
+      </button>
+    </PageHeading>
     <div className="filter-bar">
       <label className="search-field"><Search size={19} /><input aria-label="Search announcements" placeholder="Search announcements" value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label className="filter-label">Status<select aria-label="Filter by status" value={filters.status} onChange={e => filter('status', e.target.value)}><option value="">All statuses</option>{statuses.map(value => <option key={value}>{value}</option>)}</select></label>
@@ -167,6 +149,5 @@ export default function ContentManager() {
       setNotice('Announcement deleted.')
       setRevision(v => v + 1)
     }} />}
-    </>}
   </div>
 }

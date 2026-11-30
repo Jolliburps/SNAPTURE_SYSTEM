@@ -63,9 +63,9 @@ test('resource uploads, announcement photos and confirmed deletion', async ({ pa
     await expect(row).toHaveCount(0)
   }
   await page.getByRole('link', { name: 'Announcement', exact: true }).click()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Add Announcement', exact: true }).click()
   await expect(dialog).toHaveAccessibleName('Add Announcement')
+  await expect(dialog.getByRole('button', { name: 'Save Announcement' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
   await page.setViewportSize({ width: 1440, height: 960 })

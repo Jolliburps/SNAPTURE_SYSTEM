@@ -15,7 +15,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from accounts.models import Profile
-from cesd.models import Activity, Announcement, CESDEvent, CESDRecognition, Material, Policy, Schedule, StaffAccess
+from cesd.models import Activity, Announcement, AwardAssessment, CESDEvent, CESDRecognition, CommunityAssessment, EventAward, EventEntry, EventRating, Material, Policy, Schedule, StaffAccess
 from predictions.models import UserProject
 from upcycling.models import CommunityPost, CompletedProject, Submission, MaterialUsage
 
@@ -23,6 +23,11 @@ assert str(settings.DATABASES['default']['NAME']) == str(ROOT / '.local' / 'e2e.
 call_command('migrate', verbosity=0)
 Activity.objects.all().delete()
 Announcement.objects.all().delete()
+AwardAssessment.objects.all().delete()
+CommunityAssessment.objects.all().delete()
+EventRating.objects.all().delete()
+EventAward.objects.all().delete()
+EventEntry.objects.all().delete()
 CESDRecognition.objects.all().delete()
 CESDEvent.objects.all().delete()
 Material.objects.all().delete()
@@ -66,6 +71,29 @@ for index in range(12):
     completion.save()
     if index < 7:
         CommunityPost.objects.create(completion=completion, creator_name=resident.profile.display_name)
+
+# A closed event with real database entries lets the browser exercise reviews,
+# grading and publication without changing the server clock or production data.
+from cesd.community_workflows import EVENT_RUBRIC, RATING_RULES
+now = timezone.now()
+staff = User.objects.get(username='owner@example.test')
+event = CESDEvent.objects.create(title='Browser workflow exhibit', description='Isolated workflow fixture',
+    location='Test venue', event_date=now.date(), status='Published', updated_by=staff,
+    entries_open=now-timedelta(days=8), entry_deadline=now-timedelta(days=5),
+    voting_open=now-timedelta(days=4), voting_close=now-timedelta(days=1),
+    entry_requirements='Completed project and finished photo', rating_rules=RATING_RULES,
+    claiming_instructions='Collect the certificate at the test CESD counter.')
+EventAward.objects.create(event=event, name='Best Design', method='judged', reward='Certificate', rubric=EVENT_RUBRIC, updated_by=staff)
+EventAward.objects.create(event=event, name='People’s Choice', method='ratings', reward='Certificate', rubric=[], updated_by=staff)
+voter = User.objects.get(username='resident-10@example.test')
+for index, completion in enumerate(CompletedProject.objects.order_by('pk')[:3]):
+    # Explicit historical timestamps are test fixtures, independent of live submission rules.
+    CompletedProject.objects.filter(pk=completion.pk).update(completed_at=now-timedelta(days=9))
+    entry = EventEntry.objects.create(event=event, completion=completion, resident=completion.user,
+        status='Pending review' if index == 2 else 'Eligible')
+    EventEntry.objects.filter(pk=entry.pk).update(submitted_at=now-timedelta(days=6))
+    rating = EventRating.objects.create(entry=entry, resident=voter, score=5-index)
+    EventRating.objects.filter(pk=rating.pk).update(updated_at=now-timedelta(days=2))
 (settings.LOCAL / 'e2e-credentials.json').write_text(json.dumps({'owner': 'owner@example.test', 'staff': 'staff@example.test', 'password': password}), encoding='utf-8')
 print('Isolated browser-test database ready. Credentials are random and local only.')
 

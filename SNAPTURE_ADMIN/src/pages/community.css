@@ -1,0 +1,65 @@
+.community-management { min-width: 0; }
+.community-tabs { display: flex; gap: 10px; border-bottom: 1px solid #dce5e8; padding-bottom: 14px; margin-bottom: 16px; }
+.community-tabs a { min-width: 110px; justify-content: center; }
+.community-tabs a:first-child { min-width: 180px; }
+.community-management .section-toolbar { margin: 14px 0 18px; gap: 14px; }
+.community-management .section-toolbar h2, .community-management .workflow-title { font-size: 26px; line-height: 1.25; margin: 12px 0; }
+.community-management .community-filters { padding: 0; border: 0; background: transparent; gap: 12px; margin: 18px 0; flex-wrap: wrap; }
+.community-filters > select { min-height: 38px; background: #fff; border: 1px solid #bac9d8; border-radius: 6px; padding: 7px 12px; flex: 1 1 140px; min-width: 0; font-size: 14px; color: #17243c; }
+.community-filters .search-field { flex: 2 1 250px; background: #fff; }
+.community-count { font-size: 14px; color: #355c48; margin: 14px 0; }
+.community-management .table-panel { border: 1px solid #ccdae4; border-radius: 9px; padding: 9px; box-shadow: none; }
+.community-management .management-table th { background: #eaf0f3; color: #152b3d; font-size: 14px; padding: 10px 12px; }
+.community-management .management-table td { font-size: 14px; padding: 13px 12px; }
+.community-management .management-table th, .community-management .management-table td { vertical-align: middle; }
+.community-project-title { display: flex; align-items: center; gap: 12px; min-width: 220px; max-width: 320px; }
+.community-project-title img { width: 84px; height: 72px; object-fit: cover; flex-shrink: 0; border-radius: 8px; background: #eef4ef; }
+.community-project-title strong { font-size: 14px; line-height: 1.35; }
+.community-management .project-rating { font-size: 14px; white-space: nowrap; }
+.community-management .text-link { font-size: 14px; font-weight: 600; text-decoration: underline; }
+.workflow-badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; background: #e4e9ef; color: #344252; }
+.workflow-badge--green { background: #d9f6e1; color: #176034; }.workflow-badge--amber { background: #fff0c6; color: #785212; }
+.community-back { display: inline-flex; align-items: center; gap: 7px; color: #176b45; font-weight: 600; font-size: 14px; padding: 6px 0; }
+.community-breadcrumb { display: flex; align-items: center; gap: 9px; margin: 3px 0; font-size: 14px; flex-wrap: wrap; }
+.community-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.community-columns.project-assessment { grid-template-columns: minmax(0, .85fr) minmax(0, 1.2fr); }
+.community-panel { padding: 18px; border: 1px solid #ccdae4; box-shadow: none; border-radius: 9px; min-width: 0; }
+.community-panel h3 { font-size: 21px; font-weight: 700; line-height: 1.3; margin: 0 0 14px; }.community-panel h4 { font-size: 15px; font-weight: 700; margin: 14px 0 6px; }
+.community-panel p, .community-panel li { font-size: 14px; line-height: 1.6; }.community-panel ul { padding-left: 20px; }
+.community-panel .finished-photo { max-height: 335px; width: 100%; object-fit: contain; }
+.community-panel details { margin-top: 5px; }.community-panel summary { cursor: pointer; color: #176b45; font-weight: 600; text-decoration: underline; }.community-panel details section { padding-top: 12px; }
+.evidence-rating { border-top: 1px solid #dce5e8; padding-top: 12px; margin-top: 14px; }
+.assessment-fields { min-width: 0; border: 0; padding: 0; margin: 0; display: grid; gap: 15px; }
+.community-management label:not(.search-field) { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: #203b30; }
+.community-management input:not([type=checkbox]):not([type=radio]), .community-management textarea, .community-management label > select, .community-management td select { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid #bdcbd8; border-radius: 5px; background: white; color: #182a36; font: inherit; font-size: 14px; font-weight: 400; }
+.community-management textarea { resize: vertical; }.community-management .search-field input { border: 0 !important; }
+.community-management label.check-label { display: flex; align-items: center; flex-direction: row; gap: 9px; font-size: 14px; line-height: 1.5; }
+.check-label input { width: 17px; height: 17px; accent-color: #176b45; flex-shrink: 0; }
+.community-management input[type=radio] { width: 19px; height: 19px; accent-color: #176b45; }
+.check-label:has(input:checked) { background: #dcf9e5; border-radius: 6px; padding: 8px 10px; }
+.community-management .weighted-row th, .community-management .weighted-row td { background: #dcf8e5; color: #176034; font-weight: 700; font-size: 16px; }
+.score-table th { text-align: left; }.community-management .score-table tbody th { font-weight: 600; background: #fff; }
+.score-table td:first-child, .score-table th:first-child { min-width: 180px; }.score-table td select { max-width: 170px; }
+.community-management .form-actions { gap: 12px; display: flex; justify-content: flex-end; margin-top: 16px; align-items: center; flex-wrap: wrap; }
+.community-management .form-actions .muted { flex: 1; font-size: 13px; }
+.community-stack { display: grid; gap: 14px; }.event-form label { margin-bottom: 12px; }.event-form .community-columns { align-items: stretch; }
+.event-form .community-columns > .community-panel { height: 100%; }
+.event-form .community-stack > .community-panel:first-child > label { grid-template-columns: 110px minmax(0, 1fr); align-items: center; margin-bottom: 9px; }
+.event-window-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.event-form .muted, .community-management > .muted { font-size: 13px; margin-bottom: 12px; }
+.award-card { border: 1px solid #cedae5; border-radius: 7px; padding: 13px; margin-bottom: 12px; }
+.award-card-heading { display: flex; gap: 12px; align-items: start; justify-content: space-between; }.award-card-heading > label { flex: 1; min-width: 0; }.award-card-heading button { flex-shrink: 0; padding-top: 26px; font-size: 12px !important; }
+.award-rubric-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 12px; color: #586781; }
+.claiming-field { margin-top: 20px; }.rubric-editor td:nth-child(2) { width: 42%; }.rubric-editor td:nth-child(3) { width: 130px; }.rubric-editor .section-toolbar { margin-bottom: 0; }.rubric-editor .section-toolbar p { display: flex; align-items: center; gap: 12px; }.rubric-save-note { margin-top: 10px; font-size: 13px; text-align: right; }
+.event-title-row { display: flex; gap: 16px; align-items: center; margin: 12px 0 4px; flex-wrap: wrap; }.event-title-row .workflow-title { margin: 0; }.event-title-row h3 { font-size: 21px; }
+.event-tabs { display: flex; border-bottom: 1px solid #dce5e8; margin: 14px 0 20px; gap: 8px; overflow-x: auto; }.event-tabs a { padding: 12px 18px; font-size: 15px; font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; }.event-tabs .selected { border-color: #176b45; color: #176b45; }
+.event-facts { font-size: 14px; margin: 16px 0; }.event-facts dt { font-weight: 600; margin-top: 12px; }.event-facts dd { margin-top: 3px; }
+.eligibility-checks { list-style: none; padding: 0 !important; }.eligibility-checks li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid #e0e8ef; }.check-pass, .check-fail { display: inline-flex; width: 29px; height: 25px; justify-content: center; align-items: center; border-radius: 8px; background: #dcf8e5; color: #176034; }.check-fail { background: #ffe4dc; color: #903c28; }
+.recognition-history { margin-top: 20px; }.recognition-history article { padding: 12px 0; border-top: 1px solid #dce5e8; }.claiming-panel { margin-top: 18px; }
+.comparison-scroll { overflow-x: auto; max-width: 100%; }.comparison-table { width: 100%; table-layout: auto; }.comparison-table th:first-child { min-width: 220px; }.comparison-table th:not(:first-child), .comparison-table td { min-width: 245px; border-left: 1px solid #dce5e8; text-align: center; }.comparison-table thead th:not(:first-child) { background: #fff; }.comparison-table tbody th { background: #fff; text-align: left; }.comparison-table tbody th small { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; color: #53627a; }.comparison-table td select { max-width: 190px; }.finalist-heading { display: flex; gap: 12px; text-align: left; }.finalist-heading img { width: 80px; height: 72px; border-radius: 7px; object-fit: cover; }.finalist-heading p { font-weight: 400; margin: 4px 0; font-size: 13px; }.decision-note { margin-top: 18px; }
+.community-management .comparison-table tbody th { background: white; text-align: left; }
+.community-management .comparison-table .weighted-row th, .community-management .score-table .weighted-row th { background: #dcf8e5; }
+.community-management .management-table thead th { font-weight: 700; }
+@media (max-width: 1100px) { .community-columns.project-assessment { grid-template-columns: 1fr 1fr; }.event-window-grid { grid-template-columns: 1fr; }.award-card-heading { flex-wrap: wrap; }.award-card-heading button { padding-top: 0; }.community-management .community-filters { gap: 10px; } }
+@media (max-width: 800px) { .community-columns, .community-columns.project-assessment { grid-template-columns: 1fr; }.community-panel { padding: 15px; }.event-window-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.community-project-title img { width: 65px; height: 60px; }.community-tabs a:first-child { min-width: 0; } }
+@media (max-width: 480px) { .event-window-grid { grid-template-columns: 1fr; }.event-tabs a { padding: 10px 8px; font-size: 13px; }.community-management .form-actions button { flex: 1; }.community-management .section-toolbar { flex-wrap: wrap; }.community-management .section-toolbar h2, .community-management .workflow-title { font-size: 23px; }.community-tabs a { font-size: 13px; padding-inline: 12px; }.community-filters > select { flex-basis: 100%; }.community-management .form-actions .muted { flex-basis: 100%; } }

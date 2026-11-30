@@ -59,7 +59,7 @@ For daily work, start the shared API in one terminal and `npm.cmd run dev` in an
 
 Sign in with the imported owner's credentials or those entered during owner creation. There are no default credentials. Owners create staff in **Settings → Staff Access**. New staff use individual setup links from the development mail files in `SNAPTURE_BACKEND/.local/mail`; links expire after 24 hours. No external mail provider is configured. Staff can manage content and schedules; only the owner manages staff and views the audit log.
 
-The web navigation is Dashboard, Resources, Announcements & Schedules, Community, Reports. Settings and secure Logout are in the administrator profile dropdown; there is no sidebar Sign out button. Resources has three tabs: All Resources, Policies & Ordinances, and Learning Materials. Old `/policies` and `/materials` links preserve edit parameters and open Resources. `/schedules` opens the collection tab of Announcements & Schedules. Published content is resident-visible; drafts are staff-only. PDF/DOCX uploads allow 20 MB and JPG/JPEG/PNG images allow 10 MB. New video, WEBP, and other file formats are rejected on both the client and server.
+The sidebar includes Dashboard, Resources, Announcement, Community, and Report. Settings and Logout are in the administrator profile dropdown. Resources has tabs for All Resources, Policies & Ordinances, and Learning Materials. Old `/policies` and `/materials` links preserve edit parameters and open Resources. The old `/schedules` URL redirects to Announcements. Residents can view published content. Drafts are visible to staff. PDF/DOCX uploads allow 20 MB and JPG/JPEG/PNG images allow 10 MB. Both the client and server reject new uploads in other formats.
 
 ## Resource and General Collection revisions
 
@@ -69,9 +69,9 @@ Existing guidelines appear under Policies & Ordinances, with their stored catego
 
 Legacy video/WEBP records remain listed, editable, and viewable through their existing attachment links. Replacements must use one of the new allowed formats. DOCX files download for viewing in a document reader; PDF and image files have in-panel previews. Stored files use the existing private/publication-aware download endpoint. DOCX validation verifies bounded ZIP/XML structure, image validation checks actual decoded format, and PDF validation retains the existing signature check.
 
-Announcements & Schedules uses one Add chooser for both creation paths. Schedule forms no longer submit waste types. New schedules use General Collection; edits retain legacy waste types internally without displaying distinctions. Every previous schedule keeps its own ID, barangay, date/time, notes, and status. The mobile schedule endpoint also presents General Collection.
+**Add Announcement** opens the announcement editor directly. Staff manage CESD events in **Community → Events**. The web panel has removed the Collection Schedules tab. Existing collection records remain available through the legacy backend.
 
-View, Edit, and Delete actions are available on resources, announcements, and schedules. Deletion identifies the selected record in a confirmation dialog, requires the existing staff session and CSRF validation, and records an audit entry. Cancellation and failed requests keep the record. Successful deletion removes the selected record from current lists and resident endpoints; stored attachment files are retained for separate retention/cleanup decisions.
+View, Edit, and Delete actions are available on resources and announcements. Deletion identifies the selected record in a confirmation dialog, requires the existing staff session and CSRF validation, and records an audit entry. Cancellation and failed requests keep the record. Successful deletion removes the selected record from current lists and resident endpoints. Stored attachment files are retained.
 
 ## Approved administration UI update
 
@@ -84,6 +84,70 @@ Reports use one applied date, barangay, and resident-search scope for cards, tot
 Community ratings are one saved 1–5 score per resident/post. The resident Community feed supports submitting or updating a rating; administrators and project creators cannot rate that post. Unrated projects show an empty state. Native Android users must rebuild/install the updated app to access the new rating controls. Resident procedures have no separate narrative field: the administrator modal presents selected progress photos as evidence and labels the stored guide instructions separately.
 
 ## Verification
+
+Community now defaults to **Community Projects**, with **Events** as its second tab.
+Projects use a searchable table with material, barangay, recognition and sort filters.
+Open a project to review saved evidence and its recognition history. Community
+recognition has its own 40/30/30 rubric, supports unfinished assessments, and does
+not require resident ratings. Event awards do not change community recognition.
+
+The Events workflow supports drafts, published entry/voting windows in Bacoor time,
+barangay audiences, separate judged awards and resident-rating awards, per-award
+rubrics, correction notes, eligibility review, finalist comparisons, confirmed
+winners, and a separate results publication. A judged rubric must total 100%.
+Publication locks event rules; assessment records retain copies of their criteria,
+weights, scores and decision notes. Confirmation waits until voting closes.
+Approval and publication can be retried without creating duplicate recognition.
+Existing event/recognition records remain visible, including historical records
+that have no entry workflow or numerical assessment. The legacy record editor
+cannot change decisions managed by the new assessment workflow.
+
+Apply migration `cesd.0007` on other installations with `npm.cmd run db:migrate`.
+It adds workflow records and fields without deleting or reclassifying historical
+data. The local SQLite database was backed up at
+`.run-logs/community-before-migration.sqlite3` before applying this migration.
+No demonstration projects or events are inserted into the normal database.
+
+The existing resident `/api/cesd-events/` response includes published windows,
+requirements, rubrics and published results. `/api/rewarded-projects/<event>/`
+continues to expose published recognition with its recorded photo and reward.
+New bearer-authenticated endpoints support the remaining event interactions:
+
+```text
+GET/POST /api/cesd-events/<event>/             details / submit owned completion
+POST     /api/cesd-events/<event>/entries/<entry>/rating/
+GET      /api/my-event-entries/               own status, review note and results
+```
+
+Entry submission accepts `completion_id`, `requirements_confirmed: true`, and
+optional `progress_photo_ids` belonging to that project. Submitting the same
+completion again is idempotent. A correction can be resubmitted before voting
+opens; the original submission date is preserved. Ratings accept `score: 1..5`,
+update the resident's one event-entry rating, and reject staff, self-ratings,
+ineligible entries, and votes outside the published window. Ratings are independent
+of the Community post and survive unsharing that post. Staff endpoints use the
+existing CESD session, active staff access and CSRF checks.
+
+Scope (confirmed for this revision): the Android layout is unchanged. Its existing CESD event and rewarded-project
+views consume the published integration; the native client does not yet provide
+submission, event-rating or My event entries screens for the new endpoints. There
+is no existing resident notification or reward-claim ledger in this repository;
+claiming instructions are stored with the event and exposed with published results
+and the winner's entry data. Current completion evidence is photo-based; this
+revision does not add a video upload pipeline.
+
+November 29 verification: production build passed; lint passed with existing
+warnings outside the Community module; 47 CESD tests and 122 upcycling tests
+passed; all 8 Playwright tests passed. Browser checks exercised both Community
+workflows, persisted drafts/scores, rubric totals, correction and eligibility,
+separate award confirmation/publication, legacy recognition, and responsive
+layouts at 1440, 820 and 390 pixels. Screenshots are in `.local/screenshots/`.
+Migration drift and `git diff --check` were clean. The normal local database had
+zero events, recognitions, community posts and completions; its counts were
+unchanged by migration. End-to-end workflow verification therefore used real
+API/database records in the isolated browser-test database. A final review with
+resident-created production evidence and the future Android event screens remains
+for deployment/device verification.
 
 ```powershell
 npm.cmd run lint
