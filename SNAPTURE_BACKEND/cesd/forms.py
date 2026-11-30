@@ -105,6 +105,9 @@ class CESDEventForm(PhotoRecordForm):
 
 
 class RecognitionForm(PhotoRecordForm):
+    # The legacy editor associates recognition with an event. Standalone
+    # community recognition is approved through the scored assessment workflow.
+    event = forms.ModelChoiceField(queryset=CESDEvent.objects.all(), required=True)
     creator = forms.CharField(max_length=160, required=False)
     title = forms.CharField(max_length=160, required=False)
     shared_project = forms.IntegerField(required=False, min_value=1)

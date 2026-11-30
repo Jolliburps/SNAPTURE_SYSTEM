@@ -374,9 +374,19 @@ def records(request, resource, pk=None):
         # FileField storage is intentionally retained; cleanup is a separate retention task.
         return JsonResponse({'deleted': True})
     if request.method == 'POST':
+        if resource == 'events' and row and (row.entries_open or row.awards.exists()):
+            return JsonResponse({'detail': 'Manage this event in Community → Events to preserve its published rules.'}, status=400)
+        if resource == 'recognitions':
+            managed = row and (hasattr(row, 'communityassessment') or hasattr(row, 'eventaward'))
+            if managed:
+                return JsonResponse({'detail': 'Use the Community assessment or event winner workflow to record this decision.'}, status=400)
         form = form_class(request.POST, request.FILES, instance=row)
         if not form.is_valid():
             return JsonResponse({'detail': ' '.join(f'{key.replace("_", " ").title()}: {" ".join(values)}' for key, values in form.errors.items())}, status=400)
+        if isinstance(form, RecognitionForm):
+            event = form.cleaned_data['event']
+            if event.entries_open or event.awards.exists():
+                return JsonResponse({'detail': 'Use the event winner workflow to record this decision.'}, status=400)
         with transaction.atomic():
             row = form.save(commit=False)
             row.updated_by = request.user
@@ -437,7 +447,7 @@ def file_view(request, resource, pk):
     permitted = request.user.is_authenticated and request.user.is_active and (
         StaffAccess.objects.filter(user=request.user).exists() or
         request.user.has_perm(f'cesd.view_{row._meta.model_name}'))
-    published = row.status == 'Published' and (resource != 'recognitions' or row.event.status == 'Published')
+    published = row.status == 'Published' and (resource != 'recognitions' or not row.event_id or row.event.status == 'Published')
     if not published and not permitted:
         raise Http404()
     if not row.attachment:
@@ -521,7 +531,9 @@ def announcements(request):
 
 
 def event_details(row):
+    from .community_workflows import event_json
     return {
+        **event_json(row, detail=True, public=True),
         'id': row.pk, 'title': row.title, 'event_date': row.event_date.isoformat(),
         'event_time': row.event_time.strftime('%H:%M') if row.event_time else None,
         'location': row.location, 'description': row.description,
@@ -533,9 +545,9 @@ def event_details(row):
 
 def recognition_details(row):
     return {
-        'id': row.pk, 'event_id': row.event_id, 'event_name': row.event.title,
+        'id': row.pk, 'event_id': row.event_id, 'event_name': row.event.title if row.event_id else 'Community recognition',
         'creator': row.creator, 'title': row.title, 'description': row.description,
-        'recognition_date': row.recognition_date.isoformat(), 'instructions': row.instructions,
+        'recognition_date': row.recognition_date.isoformat(), 'instructions': row.instructions, 'reward': row.reward,
         'image_url': f'/api/cesd/files/recognitions/{row.pk}/?v={row.updated_at.timestamp()}' if row.attachment else None,
     }
 

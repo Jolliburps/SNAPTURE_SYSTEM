@@ -90,13 +90,24 @@ class CESDEvent(PublishedRecord):
     participation_instructions = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
     attachment = models.FileField(upload_to=upload_path, blank=True)
+    audience = models.JSONField(default=list, blank=True)
+    entries_open = models.DateTimeField(null=True, blank=True)
+    entry_deadline = models.DateTimeField(null=True, blank=True)
+    voting_open = models.DateTimeField(null=True, blank=True)
+    voting_close = models.DateTimeField(null=True, blank=True)
+    entry_requirements = models.TextField(blank=True)
+    require_progress = models.BooleanField(default=False)
+    rating_rules = models.JSONField(default=dict, blank=True)
+    claiming_instructions = models.TextField(blank=True)
+    results_published_at = models.DateTimeField(null=True, blank=True)
+    request_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
 
     def __str__(self):
         return self.title
 
 
 class CESDRecognition(PublishedRecord):
-    event = models.ForeignKey(CESDEvent, on_delete=models.PROTECT, related_name='recognitions')
+    event = models.ForeignKey(CESDEvent, on_delete=models.PROTECT, related_name='recognitions', null=True, blank=True)
     completion = models.ForeignKey('upcycling.CompletedProject', on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='cesd_recognitions')
     creator = models.CharField(max_length=160)
@@ -106,6 +117,66 @@ class CESDRecognition(PublishedRecord):
     instructions = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=20, choices=[('Draft', 'Draft'), ('Published', 'Published')], default='Draft')
     attachment = models.FileField(upload_to=upload_path, blank=True)
+    reward = models.CharField(max_length=250, blank=True)
+
+
+class CommunityAssessment(TrackedRecord):
+    completion = models.OneToOneField('upcycling.CompletedProject', on_delete=models.PROTECT, related_name='cesd_assessment')
+    rubric = models.JSONField(default=list)
+    scores = models.JSONField(default=list, blank=True)
+    reason = models.TextField(blank=True)
+    reward = models.CharField(max_length=250, blank=True)
+    evidence_reviewed = models.BooleanField(default=False)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    recognition = models.OneToOneField(CESDRecognition, null=True, blank=True, on_delete=models.PROTECT)
+
+
+class EventEntry(models.Model):
+    event = models.ForeignKey(CESDEvent, on_delete=models.PROTECT, related_name='entries')
+    completion = models.ForeignKey('upcycling.CompletedProject', on_delete=models.PROTECT, related_name='event_entries')
+    resident = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    status = models.CharField(max_length=24, default='Pending review', choices=[(s, s) for s in ['Pending review', 'Eligible', 'Correction requested']])
+    review_note = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='reviewed_event_entries')
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    # Entry evidence is explicitly submitted, independent of Community sharing.
+    progress_photos = models.ManyToManyField('upcycling.StepPhoto', blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['event', 'completion'], name='one_completion_per_cesd_event')]
+
+
+class EventRating(models.Model):
+    entry = models.ForeignKey(EventEntry, on_delete=models.CASCADE, related_name='ratings')
+    resident = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    score = models.PositiveSmallIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['entry', 'resident'], name='one_resident_rating_per_event_entry'),
+            models.CheckConstraint(condition=models.Q(score__gte=1, score__lte=5), name='event_rating_one_to_five'),
+        ]
+
+
+class EventAward(TrackedRecord):
+    event = models.ForeignKey(CESDEvent, on_delete=models.PROTECT, related_name='awards')
+    name = models.CharField(max_length=160)
+    method = models.CharField(max_length=16, choices=[('judged', 'CESD judging'), ('ratings', 'Resident ratings')])
+    reward = models.CharField(max_length=250, blank=True)
+    rubric = models.JSONField(default=list, blank=True)
+    recognition = models.OneToOneField(CESDRecognition, on_delete=models.PROTECT, null=True, blank=True)
+
+
+class AwardAssessment(TrackedRecord):
+    award = models.OneToOneField(EventAward, on_delete=models.PROTECT, related_name='assessment')
+    rubric = models.JSONField(default=list)
+    # Scores keyed by entry ID, using the immutable assessment rubric's row order.
+    scores = models.JSONField(default=dict, blank=True)
+    decision_note = models.TextField(blank=True)
+    winner = models.ForeignKey(EventEntry, on_delete=models.PROTECT, null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
 
 
 class LegacyImport(models.Model):

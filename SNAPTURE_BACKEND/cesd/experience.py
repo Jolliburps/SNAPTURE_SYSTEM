@@ -98,11 +98,20 @@ def post_json(post, detail=False):
                   image_url=f'/api/cesd/community/{post.pk}/photos/finished/{c.pk}/',
                   completed_at=c.completed_at.isoformat(), published_at=post.published_at.isoformat(),
                   average_rating=round(post.average_rating, 2) if post.average_rating is not None else None, rating_count=post.rating_count)
+    # An event award does not change the shared project's community recognition.
+    community_recognitions = c.cesd_recognitions.filter(eventaward__isnull=True)
+    recognized = community_recognitions.filter(status='Published').exists()
+    assessment = getattr(c, 'cesd_assessment', None)
+    result['recognition_status'] = 'Recognized' if recognized else 'In progress' if assessment else 'To review'
     if detail:
+        from .community_workflows import assessment_json, recognition_json
         photos = sorted(post.shared_photos.all(), key=lambda photo: (photo.step_index, photo.created_at, photo.pk))
         comments = post.comments.select_related('author__profile').order_by('-pk')[:50]
         result.update(description=c.description, materials=c.materials, verification_status=c.verification_status,
+                      assessment=assessment_json(assessment),
+                      recognitions=[recognition_json(r) for r in community_recognitions.select_related('event').order_by('-pk')],
                       guide_instructions=p.steps,
+                      saved_steps=[dict(index=i, text=step) for i, step in enumerate(p.steps) if i in p.completed_steps],
                       progress=[dict(id=photo.pk, step_index=photo.step_index, submitted_at=photo.created_at.isoformat(),
                                      image_url=f'/api/cesd/community/{post.pk}/photos/step/{photo.pk}/') for photo in photos],
                       ratings=[dict(resident=getattr(getattr(r.resident, 'profile', None), 'display_name', '') or 'SNAPTURE resident',
@@ -124,6 +133,7 @@ def community(request, pk=None):
     results = [post_json(post) for post in rows.order_by('-published_at', '-pk')]
     results = [row for row in results if (not search or search in (row['title'] + ' ' + row['resident']).casefold())
                and (not request.GET.get('material') or row['material'] == request.GET['material'])
+               and (not request.GET.get('recognition') or row['recognition_status'] == request.GET['recognition'])
                and (not request.GET.get('barangay') or row['barangay'] == request.GET['barangay'])]
     if request.GET.get('sort') == 'rating':
         results.sort(key=lambda row: (row['average_rating'] or 0, row['rating_count']), reverse=True)

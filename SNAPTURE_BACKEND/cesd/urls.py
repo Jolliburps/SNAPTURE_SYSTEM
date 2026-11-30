@@ -2,6 +2,7 @@ from django.urls import path
 from cesd import views
 from cesd import integration
 from cesd import experience
+from cesd import community_workflows as workflows
 
 urlpatterns = [
     path('api/cesd/csrf/', views.csrf),
@@ -19,6 +20,13 @@ urlpatterns = [
     path('api/cesd/resources/', experience.resources),
     path('api/cesd/community/', experience.community),
     path('api/cesd/community/<int:pk>/', experience.community),
+    path('api/cesd/community/<int:pk>/assessment/', workflows.community_assessment),
+    path('api/cesd/community-events/', workflows.events),
+    path('api/cesd/community-events/<int:pk>/', workflows.events),
+    path('api/cesd/community-events/<int:pk>/entries/', workflows.entries),
+    path('api/cesd/community-events/<int:pk>/entries/<int:entry_id>/', workflows.entries),
+    path('api/cesd/community-events/<int:pk>/awards/<int:award_id>/assessment/', workflows.award_assessment),
+    path('api/cesd/community-events/<int:pk>/publish-results/', workflows.publish_results),
     path('api/cesd/community/<int:pk>/photos/<str:kind>/<int:photo_id>/', experience.community_photo),
     path('api/cesd/recognition-events/', views.recognition_events),
     path('api/cesd/project-reports/', experience.project_reports),
@@ -30,6 +38,10 @@ urlpatterns = [
     path('api/collection/', views.collection),
     path('api/announcements/', views.announcements),
     path('api/cesd-events/', views.events),
+    path('api/cesd-events/<int:pk>/', workflows.resident_event),
+    path('api/cesd-events/<int:pk>/entries/<int:entry_id>/rating/', workflows.rate_entry),
+    path('api/cesd-events/<int:pk>/entries/<int:entry_id>/photos/<str:kind>/<int:photo_id>/', workflows.entry_photo),
+    path('api/my-event-entries/', workflows.my_entries),
     path('api/rewarded-projects/', views.rewarded_projects),
     path('api/rewarded-projects/<int:pk>/', views.rewarded_projects),
 ]
